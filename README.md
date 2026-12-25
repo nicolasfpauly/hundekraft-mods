@@ -60,13 +60,27 @@ If a worn key plays twice, start with Per Note and increase the time window only
 
 The Trigger Guard binary is unchanged from the HK beta 25 reference. Scale matches the NFP 4.9.0 build.
 
+## Capture 0.2.0 · experimental
+
+[Download capture.knl](https://github.com/nicolasfpauly/hundekraft-mods/raw/main/dist/capture.knl) · [Source](src/plugins/capture) · [Host test](tests/capture.c)
+
+Capture is a standalone screen plugin for the **original OP-1 running standard Hundekraft 3.4 beta 25**. It does not require the NFP gesture or preset modifications. The plugin sends RGB565 screen data over USB MIDI on request. Qennel handles PNG and GIF encoding on the Mac.
+
+**Hardware status:** Qennel verified installation on an OP-1. The live test returned no signal. Streaming and GIF capture from the instrument remain unverified. The public Qennel 2.2.10 release lacks the live controls. They are in the experimental 2.3.0 build.
+
+1. Back up any previous version and install only [capture.knl](dist/capture.knl) for this test. Confirm on the instrument and restart.
+2. Connect over USB in normal mode and check that Capture is loaded. Open a synth screen.
+3. In Qennel 2.3.0, open **capture** and try **live**. Once frames arrive, use **record gif**, **stop recording** and **save gif**.
+
+To build Capture alone, use the stock beta 25 SDK and the environment variables below, then run `./build.sh capture`. To test the protocol without the SDK, run `cc tests/capture.c -o /tmp/test-capture && /tmp/test-capture` on a 64-bit host.
+
 ## Install
 
 [fxpresets.knl](dist/fxpresets.knl) · [naming.knl](dist/naming.knl) · [scale.knl](dist/scale.knl) · [trigguard.knl](dist/trigguard.knl)
 
 For the three profiles, install [gestures.knl 0.2.0](dist/gestures.knl), Naming 0.4.0 and FX Presets 0.3.0. Scale and Trigger Guard are optional and unchanged. Start with a disposable user preset. Release the delete control early to cancel.
 
-These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded. Compatibility with unmodified Hundekraft is unverified.
+These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded. Compatibility of the NFP preset and gesture builds with unmodified Hundekraft is unverified.
 
 ## Build
 

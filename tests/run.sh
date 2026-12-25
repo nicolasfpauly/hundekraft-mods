@@ -3,6 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
+clang -Wall -Werror tests/capture.c -o "$t/capture"
+"$t/capture"
 cp -R "$KENNEL/synth_sdk" "$t/"
 cp -R src/. "$t/synth_sdk/"
 clang -Wall -Werror tests/gestures.c -o "$t/unit"
