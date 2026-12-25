@@ -1,0 +1,1 @@
+{"name":"devices","kind":"feature","symbol":"FEATURE_devices","loadable":true,"cold":true,"sources":["devices.c"],"claims":["view:devices"],"author":"Nicolas Franck Pauly","version":"0.1.0"}

@@ -1,0 +1,12 @@
+{
+  "name": "keyvel",
+  "kind": "feature",
+  "symbol": "FEATURE_keyvel",
+  "sources": [
+    "keyvel.c"
+  ],
+  "loadable": true,
+  "author": "Hundekraft",
+  "version": "10",
+  "claims": []
+}

@@ -4,6 +4,23 @@ set -eu
 : "${TC:?Set TC to the absolute path of the Blackfin toolchain}"
 export PATH="$TC/bin:$PATH"
 cd "$(dirname "$0")"
+mkdir -p dist
+case "${1:-all}" in
+    keyvel|expression|library|clipeditor)
+        sh "modules/$1/build.sh"
+        cp "modules/$1/dist/$1.knl" dist/
+        exit ;;
+    clipeditor-nfp)
+        sh modules/clipeditor/build.sh nfp
+        mkdir -p dist/nfp
+        cp modules/clipeditor/dist/nfp/clipeditor.knl dist/nfp/
+        exit ;;
+    devices)
+        "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" modules/devices -o dist/devices.knl --toolchain "$TC"
+        exit ;;
+    all)
+        for m in keyvel expression library clipeditor devices; do sh build.sh "$m"; done ;;
+esac
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 cp -R "$KENNEL/synth_sdk" "$temp/synth_sdk"
@@ -18,7 +35,7 @@ case "${1:-all}" in
     capture) set -- plugins/capture ;;
     all) set -- plugins/capture plugins/gestures plugins/fxpresets plugins/naming plugins/scale plugins/trigguard ;;
     gestures) set -- plugins/gestures ;;
-    *) echo "Usage: ./build.sh [gestures|capture]" >&2; exit 2 ;;
+    *) echo "Usage: ./build.sh [all|keyvel|expression|library|clipeditor|clipeditor-nfp|devices|gestures|capture]" >&2; exit 2 ;;
 esac
 for folder do
     "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" "$temp/synth_sdk/$folder" -o "dist/${folder##*/}.knl" --toolchain "$TC"
