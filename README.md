@@ -1,12 +1,12 @@
 # Hundekraft Mods
 
-OP-1 original · Hundekraft 3.4 beta 25 · NFP 4.9.0 · FX Presets 0.2.0 · test build
+OP-1 original · Hundekraft 3.4 beta 25 · NFP 4.9.0 · FX Presets 0.3.0 · test build
 
 Optional changes to the way you save sounds, name presets and play the keyboard.
 
 ## Save and rename
 
-Open an active effect and hold **T3**. At two seconds the OP-1 saves a new preset. Release to keep its name. Keep holding for another second to open the preset browser with the last character ready to edit.
+Open an active effect and hold **T3**. At two seconds the OP-1 saves a new preset. Release to keep its name. Keep holding for another second to open the preset browser and start renaming with the selected profile.
 
 | Hold | Saves |
 | --- | --- |
@@ -14,28 +14,33 @@ Open an active effect and hold **T3**. At two seconds the OP-1 saves a new prese
 | T4 | Current LFO |
 | SEQ | Endless or Finger pattern |
 
-FX Presets checks the bank, type, name and row ID before handing the new preset to Naming. If the selection cannot be verified, the saved preset stays intact. Find it in the browser and press green to rename it manually.
+FX Presets checks the bank, type, name and row ID before handing the new preset to Naming. If the selection cannot be verified, the saved preset stays intact. Find it in the browser and use the rename control for your active profile.
 
 The three-second handoff has passed host simulations with a temporary SQLite database. It still needs a hardware test. The separate **Shift + green** save shortcut follows the display setting for naming on save.
 
-## Rename gestures · optional
+## Settings → Keys → Gestures
 
-Install [gestures.knl](dist/gestures.knl) 0.1.0 and [naming.knl](dist/naming.knl) 0.3.0 together. Restart once and check that both are loaded. Try a copy of a user preset first. This profile covers the inline preset browser handled by Naming. Clip and recording browsers still use their own controls.
+Install the three matching builds together, then restart once. Pick a profile in Settings → Keys. The default is **HK**. Changes apply to the next browser interaction. If the requested Keys slot is taken, check the separate Gestures settings page.
 
-| In the preset browser | Action |
-| --- | --- |
-| Green or Shift + green | Start on the last character of a user preset |
-| Turn blue while editing | Move the cursor |
-| Turn green | Change the character |
-| Press green | Advance one character |
-| Shift + green while editing | Confirm |
-| Turn orange left | Remove one character from the end per step |
-| Press white / Shift + white | Backspace / clear |
-| Press orange | Cancel |
+| User presets | STOCK | HK | NFP |
+| --- | --- | --- | --- |
+| Start rename | White | White | Green or Shift + green |
+| Editor | HK character grid | In place | In place |
+| Confirm | Grid controls | Orange | Shift + green |
+| Cancel | Grid controls | White | Orange |
+| Delete from browser | Hold Shift + white | Hold Shift + white | Hold orange |
 
-Moving past the end duplicates the last character, up to 12 characters. Try BAS → green → BASS → Shift + green. Turning orange left trims the end even when the cursor is elsewhere.
+STOCK is a grid-style profile built on HK. These settings apply to preset browsers handled by Naming. Clip and recording browsers still have their own controls.
 
-To customise the mapping, edit [gestures.h](src/plugins/gestures/gestures.h) and rebuild only the provider with `./build.sh gestures` using the environment below. Naming looks up `gestures.rename` at runtime. Disable Gestures and restart to restore the previous behaviour, including plain green to confirm. The browser input tests run on the host, with hardware testing pending.
+### NFP
+
+Turn blue to move the cursor and green to change a letter. Press green to advance, duplicating the last character at the end of a name up to 12 characters. Try BAS → green → BASS → Shift + green.
+
+Turn orange left to trim the end, even when the cursor is elsewhere. Press white to backspace or Shift + white to clear.
+
+### Customise
+
+Edit [gestures.h](src/plugins/gestures/gestures.h) and run `./build.sh gestures` with the environment below. The other modules read the profile through the version 2 plugin link. Disable Gestures and restart to restore the previous NFP Naming shortcuts.
 
 ## Scale
 
@@ -59,7 +64,7 @@ The Trigger Guard binary is unchanged from the HK beta 25 reference. Scale match
 
 [fxpresets.knl](dist/fxpresets.knl) · [naming.knl](dist/naming.knl) · [scale.knl](dist/scale.knl) · [trigguard.knl](dist/trigguard.knl)
 
-FX Presets 0.2.0 is unchanged. It handles the timed save shortcut separately. Stock Naming does not provide the same green-button behaviour. The other files are individual modules, so install only what you need.
+For the three profiles, install [gestures.knl 0.2.0](dist/gestures.knl), Naming 0.4.0 and FX Presets 0.3.0. Scale and Trigger Guard are optional and unchanged. Start with a disposable user preset. Release the delete control early to cancel.
 
 These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded. Compatibility with unmodified Hundekraft is unverified.
 
@@ -73,6 +78,7 @@ export TC=/path/to/blackfin-toolchain
 export PYTHON=python3.14
 ./build.sh
 shasum -a 256 -c SHA256SUMS
+sh tests/run.sh  # macOS host tests
 ```
 
 ## Credits

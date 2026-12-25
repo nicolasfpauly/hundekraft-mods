@@ -30,9 +30,9 @@
 
 #include "../op1_link.h"
 #include "../plugins/gestures/gesture_api.h"
-static const gesture_api_v1 *profile(void) {
-    const gesture_api_v1 *g = op1_link_get(GESTURE_LINK,1,sizeof *g);
-    return g && g->version==1 && g->click && g->turn && g->apply ? g : 0;
+static const gesture_api_v2 *profile(void) {
+    const gesture_api_v2 *g = op1_link_get(GESTURE_LINK,2,sizeof *g);
+    return g && g->version==2 && g->click && g->turn && g->apply ? g : 0;
 }
 #define NAMING_MAX 12
 #define MODE_BROWSER 8                         /* R246's list picker (the preset browser) */
@@ -48,6 +48,7 @@ static const uint8_t sound_key[8] = {0x2D, 0x2E, 0x2F, 0x10, 0x11, 0x12, 0x13, 0
 static volatile int nm_kind = -1, nm_slot;     /* the held-back save; -1: none */
 static volatile int nm_renaming;               /* the grid is a rename (nm_ref) */
 static op1_preset_ref nm_ref;                  /* the browser entry being renamed or deleted */
+static volatile unsigned delete_bit;
 static volatile int nm_del = -1;               /* delete clock: passes left, -1 none */
 static const char *volatile nm_word;           /* the popup's word while a queued delete / overwrite runs (nm_overlay) */
 static volatile uint8_t nm_white_down;         /* our white press: its release is ours too */
@@ -162,7 +163,7 @@ static void ip_confirm(void)
     ip_stop();
     if (n && !same) op1_preset_rename(&nm_ref, t);   /* toasts "renamed" or why not */
 }
-static void profile_edit(const gesture_api_v1 *g, enum gesture_action a, int steps) {
+static void profile_edit(const gesture_api_v2 *g, enum gesture_action a, int steps) {
     if (a == G_CONFIRM) { ip_confirm(); return; }
     if (a == G_CANCEL) { ip_stop(); return; }
     int cursor=ip_cur;
@@ -181,8 +182,8 @@ static int ip_knob(const op1_input *in)        /* a turn while editing: always o
     while (ip_acc[in->code] >= DETENT) { ip_acc[in->code] -= DETENT; k++; }
     while (ip_acc[in->code] <= -DETENT) { ip_acc[in->code] += DETENT; k--; }
     if (!k) return 1;
-    const gesture_api_v1 *g=profile();
-    if (g) { profile_edit(g,g->turn(in->code),k); return 1; }
+    const gesture_api_v2 *g=profile();
+    if (g && g->turn(in->code)!=G_NATIVE_TURN) { profile_edit(g,g->turn(in->code),k); return 1; }
     int c = ip_cur, n = ip_len;
     if (in->code == 0) {                       /* blue: the cursor, 0 .. one past the last character (room for one more) */
         c += k;
@@ -603,7 +604,17 @@ static void nm_event(int id, int32_t arg)       /* main loop */
         { int k, sl; if (nm_word && nm_del < 0 && !op1_save_clock(&k, &sl)) nm_word = 0; }   /* the queued work is done: the popup keeps its word itself */
         if (nm_del < 0) return;
         op1_preset_ref cur;
-        if (op1_preset_pick(&cur) < 0) { nm_del_stop(1); return; }   /* the browser was left */
+        int picked=op1_preset_pick(&cur);
+        int changed=picked<=0 || cur.kind!=nm_ref.kind || cur.user!=nm_ref.user;
+        for (int i=0; !changed && i<OP1_PRESET_TEXT; i++) {
+            if (cur.name[i]!=nm_ref.name[i]) changed=1;
+            if (!cur.name[i]) break;
+        }
+        for (int i=0; !changed && i<OP1_PRESET_TEXT; i++) {
+            if (cur.folder[i]!=nm_ref.folder[i]) changed=1;
+            if (!cur.folder[i]) break;
+        }
+        if (changed) { nm_del_stop(1); return; }   /* the browser was left */
         int left = --nm_del;
         nm_word = "DELETING";                   /* before the popup shows, and on through the delete (nm_del is -1 then) */
         if (left >= 0) { if (left <= 320) { op1_save_clock_word(nm_word); op1_save_clock_show(nm_ref.kind, -1, left); } return; }
@@ -637,11 +648,16 @@ static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser
 {
     unsigned knob = (unsigned)in->code - 0x3B;
     unsigned bit = in->type == OP1_IN_KEY && knob < 4 ? 1u << knob : 0;
+    if (delete_bit && (in->mode!=MODE_BROWSER || in->type==OP1_IN_KNOB ||
+            (in->type==OP1_IN_KEY && (bit!=delete_bit || !in->pressed)))) {
+        nm_del_stop(1);
+        delete_bit=0;
+    }
     if (bit && (profile_down & bit)) {
         if (!in->pressed) profile_down &= ~bit;
         return 1;
     }
-    const gesture_api_v1 *g = bit && in->pressed && in->mode == MODE_BROWSER ? profile() : 0;
+    const gesture_api_v2 *g = bit && in->pressed && in->mode == MODE_BROWSER ? profile() : 0;
     if (g && ip_on) {
         profile_down |= bit;
         profile_edit(g,g->click(1,knob,in->shift),0);
@@ -668,7 +684,9 @@ static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser
         return 1;
     }
     if (in->mode != MODE_BROWSER || op1_text_entry_open()) return 0;
-    if (g ? g->click(0,knob,in->shift)==G_RENAME : (in->code == 0x3C && !in->shift)) {
+    enum gesture_action action=g ? g->click(0,knob,in->shift) : G_NONE;
+    if (g && action==G_NONE) return 0;
+    if (action==G_RENAME || (!g && in->code == 0x3C && !in->shift)) {
         op1_preset_ref ref;
         int picked = op1_preset_pick(&ref);
         if (picked < 0) return 0;
@@ -678,14 +696,17 @@ static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser
         ip_start(&nm_ref);
         return 1;
     }
-    if (in->code != KEY_WHITE) return 0;
+    if (g ? (action!=G_DELETE && action!=G_GRID) : in->code != KEY_WHITE) return 0;
     op1_preset_ref r;
     int user = op1_preset_pick(&r);
     if (user < 0) return 0;                     /* another list (engines, FX, LFO, sequencers): not ours */
-    if (!user) { nm_white_down = 1; op1_toast("factory preset"); return 1; }
+    if (!user) { if(g) profile_down |= bit; else nm_white_down = 1; op1_toast("factory preset"); return 1; }
     ref_copy(&nm_ref, &r);
+    if (action==G_DELETE) {
+        profile_down |= bit; delete_bit=bit; nm_del=DELETE_PASSES; return 1;
+    }
     if (in->shift) { nm_white_down = 1; nm_del = DELETE_PASSES; return 1; }
-    if (nm_style()) { nm_white_down = 1; ip_start(&nm_ref); return 1; }   /* IN PLACE: the release is ours */
+    if (!g && nm_style()) { nm_white_down = 1; ip_start(&nm_ref); return 1; }   /* IN PLACE: the release is ours */
     /* rename: the release goes to the text entry (it passes it on to R246), so it is not marked as ours */
     nm_prefill(r.name);
     nm_entry.title = "RENAME";

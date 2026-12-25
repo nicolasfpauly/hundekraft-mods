@@ -7,11 +7,24 @@
  * The browser owns selection, filename limits, extensions and disk writes. */
 #include "gesture_api.h"
 
-/* Customise here. Columns follow the physical encoder order.
+enum gesture_preset { PROFILE_STOCK, PROFILE_HK, PROFILE_NFP };
+/* The two white-button layouts share the HK delete gesture. */
+static inline enum gesture_action preset_click(int preset,int editing,unsigned knob,int shift) {
+    if (editing) {
+        if (knob == G_RED) return G_CONFIRM;
+        if (knob == G_WHITE) return G_CANCEL;
+        return G_NONE;
+    }
+    if (knob != G_WHITE) return G_NONE;
+    if (shift) return G_DELETE;
+    return preset == PROFILE_STOCK ? G_GRID : G_RENAME;
+}
+
+/* Customise NFP here. Columns follow the physical encoder order.
  * Outside rename, only offer G_RENAME on a selected editable item.
  * G_NONE leaves browser navigation and folder entry to the caller. */
 static const enum gesture_action g_open[2][4] = {
-    /* plain */ { G_NONE, G_RENAME, G_NONE, G_NONE },
+    /* plain */ { G_NONE, G_RENAME, G_NONE, G_DELETE },
     /* shift */ { G_NONE, G_RENAME, G_NONE, G_NONE }
 };
 static const enum gesture_action g_press[2][4] = {

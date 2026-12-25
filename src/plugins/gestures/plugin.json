@@ -1,5 +1,36 @@
 {
-  "name":"gestures","kind":"feature","symbol":"FEATURE_gestures",
-  "sources":["gestures.c"],"claims":[],"loadable":true,"cold":true,
-  "version":"0.1.0","author":"Nicolas Franck Pauly"
+  "name": "gestures",
+  "kind": "feature",
+  "symbol": "FEATURE_gestures",
+  "sources": [
+    "gestures.c"
+  ],
+  "claims": [],
+  "loadable": true,
+  "cold": true,
+  "version": "0.2.0",
+  "author": "Nicolas Franck Pauly",
+  "settings_title": "GESTURES",
+  "settings": [
+    {
+      "id": "profile",
+      "label": "GESTURES",
+      "group": "KEYS",
+      "slot": 4,
+      "type": "choice",
+      "default": 1,
+      "choices": [
+        {
+          "label": "STOCK"
+        },
+        {
+          "label": "HK"
+        },
+        {
+          "label": "NFP"
+        }
+      ],
+      "help": "Preset browser controls. STOCK uses the grid. HK edits with white. NFP edits with green."
+    }
+  ]
 }

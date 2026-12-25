@@ -1,5 +1,5 @@
 {
-  "name": "naming", "version": "0.3.0",
+  "name": "naming", "version": "0.4.0",
   "kind": "feature", "cold": true,
   "symbol": "FEATURE_naming",
   "sources": ["naming_feature.c"],

@@ -630,6 +630,8 @@ const kn_fxp_ops_t kn_fxp_impl = { h_find_type, kn_pk_id, kn_pk_name, kn_pk_type
 /* ================= the OP-1 side ================= */
 #include "../op1_synth.h"
 #include "../op1_feature.h"
+#include "../op1_link.h"
+#include "../plugins/gestures/gesture_api.h"
 #include "../op1_feature_lfo.h"
 #include "../op1_feature_lforec.h"
 #include "kn_fx_names.h"
@@ -925,7 +927,16 @@ static struct { uint8_t k, pos; int32_t id; char name[KN_FXP_NAME + 1], type[KN_
  * Never send a rename to an unverified row. Do not reload or apply a sound.
  * The first refresh resets a remembered green cursor to row zero. */
 enum { NF_IDLE, NF_OPEN, NF_FIRST, NF_FULL, NF_CHECK, NF_GREEN, NF_SENT };
-static volatile uint8_t nf_phase, nf_inflight, nf_release;
+static volatile uint8_t nf_phase, nf_inflight, nf_release, nf_button;
+static int nf_rename_button(void) {
+    const gesture_api_v2 *g=op1_link_get(GESTURE_LINK,2,sizeof *g);
+    if (!g || g->version!=2 || !g->click) return 0x3C;
+    for (unsigned i=0; i<4; ++i) {
+        int a=g->click(0,i,0);
+        if (a==G_RENAME || a==G_GRID) return 0x3B+i;
+    }
+    return 0;
+}
 static int nf_age, nf_sorted=-1, nf_origin, nf_screen, nf_side;
 static uint32_t nf_tag;
 static int nf_mine(void) {
@@ -992,7 +1003,7 @@ static void nf_refresh(void) {
     nf_inflight=0;
 }
 static void nf_service(void){
-    if(nf_release && kn_kq_push(0x3C,0))nf_release=0;
+    if(nf_release){ if(kn_kq_push(nf_release,0))nf_release=0; return; }
     if(!nf_phase){
         if(nf_sorted>=0 && CUR_MODE!=8){
             int k=nf_sorted;nf_sorted=-1;if(ck==k)kn_pk_load(k);
@@ -1003,8 +1014,10 @@ static void nf_service(void){
     if(nf_inflight)return;
     if(nf_phase==NF_GREEN){
         if(CUR_MODE!=8 || SHIFT_DOWN()){nf_stop();return;}
+        nf_button=nf_rename_button();
+        if(!nf_button){nf_stop();return;}
         nf_phase=NF_SENT;
-        if(kn_kq_push(0x3C,1))nf_release=1;else nf_phase=NF_GREEN;
+        if(kn_kq_push(nf_button,1))nf_release=nf_button;else nf_phase=NF_GREEN;
         return;
     }
     if(nf_phase==NF_SENT)return;
@@ -1113,9 +1126,9 @@ static int hk_replay(int code) { return kn_kq_push(code, 1) && kn_kq_push(code, 
  * (its screen, Shift up, the area closed, something live to save) */
 int kn_hold_key(int code, int pressed)
 {
-    if (code==0x3C && pressed && nf_phase==NF_SENT) {
-        int match=nf_mine();nf_stop();
-        return !match; /* verified: allow NFP Naming's normal green press */
+    if (code==nf_button && pressed && nf_phase==NF_SENT) {
+        int match=!SHIFT_DOWN() && nf_button==nf_rename_button() && nf_mine();nf_stop();
+        return !match; /* verified: allow NFP Naming's profile press */
     }
     if(nf_phase && (code<0 || pressed))nf_stop();
     if (code < 0) {                                               /* a turn (dispatcher.c): T3 / T4 is held for it */
