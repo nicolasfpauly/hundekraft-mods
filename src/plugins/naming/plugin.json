@@ -1,0 +1,17 @@
+{
+  "name": "naming",
+  "kind": "feature", "cold": true,
+  "symbol": "FEATURE_naming",
+  "sources": ["naming_feature.c"],
+  "loadable": true,
+  "claims": ["snapshot.save", "key:browser:white", "key:browser:shift+white", "key:browser:red", "key:browser:turn"],
+  "settings_title": "NAMING",
+  "settings": [
+    { "id": "style", "hint": "Pick letters from a grid, or edit the name right there in the list.", "group": "DISPLAY", "slot": 2, "label": "RENAME", "type": "choice", "default": 0,
+      "choices": [ {"label": "GRID"}, {"label": "IN PLACE"} ],
+      "help": "GRID opens the letter grid. IN PLACE edits the name in the list: blue moves, green changes, red push saves." },
+    { "id": "save", "hint": "AUTO skips the letter grid when you save. You can always rename it later.", "group": "DISPLAY", "slot": 3, "label": "NAME ON SAVE", "type": "choice", "default": 0,
+      "choices": [ {"label": "GRID"}, {"label": "AUTO"} ],
+      "help": "GRID opens the letter grid when you save. AUTO saves at once under the usual name; rename it later in the list." }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "fxpresets",
+  "kind": "feature",
+  "cold": true,
+  "symbol": "FEATURE_fxpresets",
+  "loadable": true,
+  "sources": [
+    "fxpresets_feature.c"
+  ],
+  "claims": [
+    "fx.presets"
+  ],
+  "version": "0.2.0",
+  "author": "Hundekraft; NFP gestures"
+}

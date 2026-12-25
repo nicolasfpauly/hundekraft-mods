@@ -1,0 +1,131 @@
+{
+  "name": "scale",
+  "kind": "feature",
+  "symbol": "FEATURE_scale",
+  "sources": [
+    "scale_feature.c"
+  ],
+  "loadable": true,
+  "claims": [],
+  "version": "3",
+  "settings_title": "SCALE",
+  "settings": [
+    {
+      "id": "root",
+      "group": "NOTES",
+      "slot": 4,
+      "label": "ROOT",
+      "type": "choice",
+      "default": 0,
+      "choices": [
+        {
+          "label": "C"
+        },
+        {
+          "label": "DB"
+        },
+        {
+          "label": "D"
+        },
+        {
+          "label": "EB"
+        },
+        {
+          "label": "E"
+        },
+        {
+          "label": "F"
+        },
+        {
+          "label": "F#"
+        },
+        {
+          "label": "G"
+        },
+        {
+          "label": "AB"
+        },
+        {
+          "label": "A"
+        },
+        {
+          "label": "BB"
+        },
+        {
+          "label": "B"
+        }
+      ]
+    },
+    {
+      "id": "type",
+      "group": "NOTES",
+      "slot": 5,
+      "label": "SCALE",
+      "type": "choice",
+      "default": 0,
+      "choices": [
+        {
+          "label": "OFF"
+        },
+        {
+          "label": "MAJOR"
+        },
+        {
+          "label": "MINOR"
+        },
+        {
+          "label": "DORIAN"
+        },
+        {
+          "label": "PHRYGIAN"
+        },
+        {
+          "label": "LYDIAN"
+        },
+        {
+          "label": "MIXOLYD"
+        },
+        {
+          "label": "LOCRIAN"
+        },
+        {
+          "label": "HARM MIN"
+        },
+        {
+          "label": "MEL MIN"
+        },
+        {
+          "label": "PENT MAJ"
+        },
+        {
+          "label": "PENT MIN"
+        },
+        {
+          "label": "BLUES"
+        }
+      ]
+    },
+    {
+      "id": "mode",
+      "group": "NOTES",
+      "slot": 6,
+      "label": "MAPPING",
+      "type": "choice",
+      "default": 0,
+      "choices": [
+        {
+          "label": "LETTER"
+        },
+        {
+          "label": "SNAP"
+        },
+        {
+          "label": "WHITE"
+        },
+        {
+          "label": "MUTE"
+        }
+      ]
+    }
+  ]
+}

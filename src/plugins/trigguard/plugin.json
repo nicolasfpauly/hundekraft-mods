@@ -1,0 +1,22 @@
+{
+  "name": "trigguard",
+  "kind": "feature", "cold": true,
+  "symbol": "FEATURE_trigguard",
+  "sources": ["trigguard.c"],
+  "loadable": true,
+  "author": "Hundekraft",
+  "version": "1",
+  "claims": [],
+  "settings_title": "TRIGGER GUARD",
+  "settings": [
+    { "id": "on", "label": "TRIG GUARD", "type": "onoff", "default": 1,
+      "help": "Stops a worn key from playing its note twice. It only watches the 24 note keys." },
+    { "id": "ms", "hint": "For worn keys that play twice. Turn it up until the double notes are gone, and no further.", "group": "NOTES", "slot": 0, "off": "on", "label": "TRIG GUARD", "type": "number", "min": 10, "max": 300, "step": 10, "default": 50,
+      "help": "OFF lets every press through. Otherwise, a key pressed again this many ms after letting go counts as a bounce." },
+    { "id": "windows", "hint": "PER NOTE is best for fast playing. ALL is stricter and can eat a quick note on another key.", "group": "NOTES", "slot": 1, "needs": "on", "label": "WINDOWS", "type": "choice", "default": 0,
+      "choices": [ {"label": "PER NOTE"}, {"label": "ALL"} ],
+      "help": "PER NOTE is best for fast playing. ALL is stricter and can eat a quick note on another key." },
+    { "id": "release", "hint": "Turn this on if a worn key cuts your notes short.", "group": "NOTES", "slot": 2, "needs": "on", "label": "HOLD RELEASE", "type": "onoff", "default": 1,
+      "help": "Holds each release back for the window, so a bounce can't cut the note short. Off lets go at once." }
+  ]
+}
