@@ -809,6 +809,13 @@ void kn_fxp_staged(void)                                          /* KeyHandler,
 static struct { volatile uint8_t open; uint8_t k, pos; char type[KN_FXP_TYPE + 1]; char val[8 * 7 + KN_PK_REC * 7 + 4]; } sv;
 static char sv_initial[13];
 static const char sv_charset[] = "abcdefghijklm" "nopqrstuvwxyz" "0123456789-_ ";   /* naming's grid */
+static void save_feedback(int kind,int status)
+{
+    op1_save_clock_word(0);
+    op1_save_clock_show(kind,-1,0);
+    op1_save_clock_show(kind,-1,status ? -3 : -2);
+    if(status)op1_toast(kn_fxp_reason(status));
+}
 static void sv_done(const char *text, int ok)                     /* main loop */
 {
     if (ok && text[0]) {
@@ -817,7 +824,8 @@ static void sv_done(const char *text, int ok)                     /* main loop *
             const int n = kn_sp_encode(sv.k - KN_PK_SEQS, VALP, KN_PK_PAT);
             val = n > 0 ? VALP : 0;
         }
-        op1_toast(val ? kn_fxp_reason(kn_pk_add(sv.k, sv.type, text, val, 0)) : "not ready");
+        if(val)save_feedback(BANK_DRUM()?1:0,kn_pk_add(sv.k,sv.type,text,val,0));
+        else op1_toast("not ready");
     }
     sv.open = 0;
 }
@@ -875,7 +883,7 @@ int kn_fxp_save(int k, int pos, const char *row_type, int row_len)   /* KeyHandl
             if (k >= KN_PK_SEQS) { const int n = kn_sp_encode(k - KN_PK_SEQS, VALP, KN_PK_PAT); val = n > 0 ? VALP : 0; }
             r = val ? kn_pk_add(k, live, name, val, 0) : KN_FXP_E_DB;
         }
-        op1_toast(kn_fxp_reason(r));                              /* as the grid's done does */
+        save_feedback(BANK_DRUM()?1:0,r);
         return 1;
     }
     sv.open = 1;
@@ -921,7 +929,7 @@ static kn_hk_t hk;                                                /* the held ke
 static volatile uint32_t press_tag;
 static uint32_t seen_tag;
 static int hd_target_seen;
-static void hd_hide(void) { if (hd_clock) op1_save_clock_show(hd_kind, -1, -1); hd_clock = 0; }
+static void hd_hide(void) { if (hd_clock) { op1_save_clock_show(hd_kind, -1, -1); op1_save_clock_word(0); } hd_clock = 0; }
 static struct { uint8_t k, pos; int32_t id; char name[KN_FXP_NAME + 1], type[KN_FXP_TYPE + 1]; } hn;   /* the preset a hold saved */
 /* NFP 0.2 - native browser handoff. Only KeyHandler opens the type list.
  * Never send a rename to an unverified row. Do not reload or apply a sound.
@@ -1065,7 +1073,12 @@ static void hold_service(void)
     const uint32_t tag=press_tag;
     int code = 0, ms = 0;
     for (int i = 0; i < 3 && !code; i++) { ms = op1_key_held_ms(keys[i]); if (ms > 0) code = keys[i]; }
-    if (!code || (tag & 255u)!=(unsigned)code) { hd_hide(); hd_code=0; return; }
+    if (!code || (tag & 255u)!=(unsigned)code) {
+        if(!code && hd_code && hd_done==1 && tag==seen_tag){
+            hd_done=2;hd_clock=0;save_feedback(hd_kind,0);
+        }else hd_hide();
+        hd_code=0;return;
+    }
     if (tag!=seen_tag) {
         hd_hide(); seen_tag=tag; hd_code=(uint8_t)code;
         hd_pre=(uint8_t)(tag>>8); hd_target_seen=0; hd_done=0;
@@ -1111,7 +1124,7 @@ static void hold_service(void)
         const int now = op1_key_held_ms(code);                    /* Keep the original press as time reference. */
         hd_saved_ms = HOLD_MS;
         if (hd_done == 1 && now >= HOLD_MS && tag==press_tag) hd_rename(0);
-        else if(hd_done==1) {hd_done=2;op1_save_clock_show(hd_kind,-1,-2);}
+        else if(hd_done==1) {hd_done=2;save_feedback(hd_kind,0);}
         return;
     }
     if (step == KN_HOLD_CLOCK) {

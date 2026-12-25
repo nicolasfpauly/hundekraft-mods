@@ -171,10 +171,14 @@ static void lib_save_done(const char *text, int ok)
 }
 static op1_text_entry_t lib_te;
 static const char lib_chars[] = "abcdefghijklmnopqrstuvwxyz0123456789-_ ";
+static int lib_grid_key(int code,int pressed,int shift){
+    if(code!=0x3c||!pressed||shift)return 0;
+    op1_text_entry_close(1);return 1;
+}
 static int lib_name_open(const char *title, const char *initial, void (*done)(const char *, int))
 {
     lib_te.title = title; lib_te.initial = initial; lib_te.charset = lib_chars; lib_te.max = LIB_NAME; lib_te.cols = 13;
-    lib_te.done = done; lib_te.key = 0;
+    lib_te.done = done; lib_te.key = lib_grid_key;
     if (op1_text_entry(&lib_te) < 0) { op1_toast("busy"); return 0; }
     return 1;
 }
@@ -354,11 +358,36 @@ static int lib_input(int code, int pressed, int sh)
     if (!ours) return 0;
     if (!pressed || blue_cursor!=lib_source || navigating || edit_request || lib.job || lib.cmd || lib.dropping) return 1;
     if(lib.page==LP_GRID)return 1;
+    const gesture_api_v2 *g=(code>=0x3b&&code<=0x3e)?lib_profile():0;
     if(lib.page==LP_RENAME){
+        if(g){
+            enum gesture_action a=g->click(1,code-0x3b,sh);
+            if(a==G_CONFIRM){op1_edit_owns_turns(0);lib_open_req(LC_REN_COMMIT);}
+            else if(a==G_CANCEL)rename_cancel();
+            else lib_apply(g,a,0);
+            return 1;
+        }
         if(code==0x3C){op1_edit_owns_turns(0);lib_open_req(LC_REN_COMMIT);}
         else if(code==0x3D){lib_edit_name[0]=0;lib_ren_cursor=0;op1_screen_redraw();}
         else if(code!=0x3B)rename_cancel();
         return 1;
+    }
+    if(g){
+        enum gesture_action a=g->click(0,code-0x3b,sh);
+        /* Green on tapes is snapshot/restore. Shift+green duplicates files. */
+        int reserved=code==0x3c&&(lib_source==SRC_TAPES||(sh&&lib_source!=SRC_LOOPS));
+        if(!reserved&&(a==G_GRID||a==G_RENAME)&&item_pick()){
+            lib_open_req(LC_REN);return 1;
+        }
+        if(lib_source==SRC_TAPES && sh && code==0x3e){
+            if(item_pick())lib_open_req(LC_REN);
+            return 1;
+        }
+        if(lib_source==SRC_TAPES && sh && code==0x3b){
+            lib_open_req(LC_REEL_INFO);return 1;
+        }
+        if(a==G_DELETE){delete_press(code);return 1;}
+        if(code==0x3e&&!sh){lib_open_req(LC_CLOSE);return 1;}
     }
     if(lib_source==SRC_LOOPS){
         if(code>=6&&code<=9){lp.mask^=1<<(code-6);op1_screen_redraw();}
@@ -391,7 +420,7 @@ static int lib_input(int code, int pressed, int sh)
     }
     if(code==0x3D){if(!sh){lib_pv_stop();lib_open_req(LC_RESET);}return 1;}
     if(code==0x3E){if(!sh)red_press();return 1;}
-    if(code==0x3C&&!sh&&item_pick()){lib_open_req(LC_REN);return 1;}
+    if(!g&&code==0x3C&&!sh&&item_pick()){lib_open_req(LC_REN);return 1;}
     if (code==0x2F || code==0x09) {lib_pv_stop();lib_open_req(LC_CLOSE);return 1;}
     if (code==0x3B) {lib_show_size=(lib_show_size+1)%3;op1_screen_redraw();return 1;}
 
@@ -457,6 +486,10 @@ static int lib_knob(int knob, int delta)
     acc[knob]+=delta;int st=acc[knob]/1024;acc[knob]-=st*1024;
     if (!st || blue_cursor!=lib_source || navigating || edit_request || lib.job || lib.cmd || lib.dropping) return 1;
     if (lib.page==LP_RENAME) {
+        const gesture_api_v2 *g=lib_profile();
+        if(g&&g->turn(knob)!=G_NATIVE_TURN){
+            lib_apply(g,g->turn(knob),st);return 1;
+        }
         int n=0;while(lib_edit_name[n])n++;
         int c=lib_ren_cursor,limit=lib_source==SRC_TAPES?10:LIB_NAME;
         if(knob==0){c+=st;int hi=n<limit?n:limit-1;lib_ren_cursor=c<0?0:c>hi?hi:c;}

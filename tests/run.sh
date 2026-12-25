@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
+python3 tests/feedback.py
 clang -Wall -Werror tests/capture.c -o "$t/capture"
 "$t/capture"
 cp -R "$KENNEL/synth_sdk" "$t/"

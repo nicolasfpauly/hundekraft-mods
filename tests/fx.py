@@ -65,7 +65,7 @@ int op1_setting_value(const char*f,const char*k){return 1;}
 static const char sv_charset[]="abc";
 void sv_fill(int k,int p,const char*t,int*f,int*l){sv.k=k;sv.pos=p;strcpy(sv.type,t);strcpy(sv.val,"1,2,3,4,5,6,7,8");}
 '''
-c+=s[s.index('static void sv_done('):s.index('static void sv_fill(')]
+c+=s[s.index('static void save_feedback('):s.index('static void sv_fill(')]
 c+=s[s.index('int kn_fxp_save('):s.index('/* ---- hold to save')]
 c+=s[s.index('static uint8_t hd_code'):s.index('/* ---- rename / delete (kn_preset_tools')]
 c+=r'''
@@ -113,14 +113,14 @@ int main(void){
  liveok=0;down(8,0,8);step(2100);up();liveok=1;
  assert(n==rows());
  down(8,0,0);step(80);screen=8;step(160);step(2050);up();assert(n+1==rows());
- down(8,0,8);step(2020);up();assert(n+2==rows());assert(kn_pk_lookup(0,"delay","test")>=0);
+ down(8,0,8);step(2020);up();assert(clockval==-2&&!renaming);assert(n+2==rows());assert(kn_pk_lookup(0,"delay","test")>=0);
  puts("PASS cancel, no overwrite, transition, repeat");
  int was=opens;down(8,0,8);step(2000);step(3000);wrong=1;for(int j=0;j<10;j++)pump();assert(was==opens&&!nf_phase);up();wrong=0;mode_v=0;pump();
  down(8,0,8);step(2000);step(3000);for(int j=0;j<10;j++)pump();assert(opens==was+1&&visible>=3&&entryindex==0&&kn_pk_id(0,firstrow)==hn.id);up();
  puts("PASS selection, previous cursor, wrong-ID guard, no popup");
  shift=1;for(int i=0;i<3;i++){
  mode_v=i==2?7:0;screen=i==0?8:24;
- int old=rows();assert(kn_fxp_page_key(60,1));assert(kn_fxp_page_key(60,0));assert(rows()==old+1);}
+ int old=rows();assert(kn_fxp_page_key(60,1));assert(kn_fxp_page_key(60,0));assert(rows()==old+1&&clockval==-2&&!renaming);}
  puts("PASS SHIFT+green FX/LFO/SEQ AUTO");sqlite3_close(db);
 }
 '''

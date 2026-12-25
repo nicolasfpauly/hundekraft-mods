@@ -5,5 +5,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -R "${KENNEL:?}/synth_sdk" "$tmp/sdk"
 cp -R ../src/. "$tmp/sdk/"
+mkdir -p "$tmp/sdk/plugins/gestures"
+cp ../../../src/plugins/gestures/gesture_api.h "$tmp/sdk/plugins/gestures/"
 clang -O1 -g -DOP1_HOST -I "$tmp/sdk" -I . -fsanitize=address,undefined -Wno-macro-redefined loops.c "$tmp/sdk/kennel/kn_link.c" "$tmp/sdk/kennel/kn_fat.c" -o "$tmp/test"
 "$tmp/test"

@@ -109,7 +109,7 @@ static void lib_service(void)
                 op1_save_clock_word(0);
                 op1_save_clock_show(0,-1,0);
                 op1_save_clock_show(0,-1,-2);
-            }else op1_toast("not saved");
+            }else {op1_save_clock_word(0);op1_save_clock_show(0,-1,-3);op1_toast("not saved");}
         }
         return;
     }
@@ -189,7 +189,10 @@ static int input(const op1_input *in)
         }
         if(code==0x23)lp.armed=0;
     }
-    if(!in->pressed&&code==0x3E&&red_down){red_release();taken[code]=0;return 1;}
+    if(!in->pressed&&code==KEY_SHIFT&&red_down&&delete_key==0x3d)delete_stop();
+    if(!in->pressed&&code==delete_key&&red_down){red_release();taken[code]=0;return 1;}
+    if(in->pressed&&red_down&&code==delete_key)return 1;
+    if(in->pressed&&code>=0x3b&&code<=0x3e&&taken[code])return 1;
     if(in->pressed)delete_stop();
     if(lib.on&&lib.page==LP_RENAME&&in->pressed&&code!=KEY_SHIFT&&
        (code<0x3B||code>0x3E)&&!lib.cmd)rename_cancel();

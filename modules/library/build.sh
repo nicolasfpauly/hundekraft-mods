@@ -8,6 +8,8 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 cp -R "$KENNEL/synth_sdk" "$temp/synth_sdk"
 cp -R src/. "$temp/synth_sdk/"
+mkdir -p "$temp/synth_sdk/plugins/gestures"
+cp ../../src/plugins/gestures/gesture_api.h "$temp/synth_sdk/plugins/gestures/"
 mkdir -p dist
 for folder in pair/library; do
     "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" "$temp/synth_sdk/$folder" -o "dist/${folder##*/}.knl" --toolchain "$TC"

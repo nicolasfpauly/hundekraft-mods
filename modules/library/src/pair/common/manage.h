@@ -138,13 +138,25 @@ static void lib_ren_done(const char *text,int ok){
     lib_refresh();op1_toast("renamed");
 }
 static int32_t acc[4];
+#include "../../plugins/gestures/gesture_api.h"
+static const gesture_api_v2 *lib_profile(void){
+    const gesture_api_v2 *g=op1_link_get(GESTURE_LINK,2,sizeof *g);
+    return g && g->version==2 && g->size>=sizeof *g && g->click && g->turn && g->apply ? g : 0;
+}
+static void lib_apply(const gesture_api_v2 *g,enum gesture_action action,int steps){
+    int cap=lib_source==SRC_TAPES?11:LIB_NAME+1;
+    if(g->apply(action,steps,lib_edit_name,cap,&lib_ren_cursor,lib_chars))
+        op1_screen_redraw();
+}
 static void rename_start(void){
     if(!item_current()||lib.page!=LP_LIST)return;
     lib_pv_service();
     lib_cat(lib_edit_name,lib.e[lib.sel].name);
     int k=blen(lib_edit_name);lib_ren_cursor=k?k-1:0;
     for(int i=0;i<4;i++)acc[i]=0;
-    if(item.src==SRC_TAPES||op1_setting_value("naming","style")==1){
+    const gesture_api_v2 *g=lib_profile();
+    if(g ? g->click(0,G_WHITE,0)!=G_GRID :
+           (item.src==SRC_TAPES||op1_setting_value("naming","style")==1)){
         lib.page=LP_RENAME;op1_edit_owns_turns(1);
     }else{
         lib.page=LP_GRID;
@@ -159,14 +171,16 @@ static void rename_cancel(void){
 }
 /* A short red click exits. Release during the clock cancels. */
 static volatile uint32_t red_at;
-static volatile uint8_t red_down,delete_held;
+static volatile uint8_t red_down,delete_held,delete_key;
 static uint8_t delete_popup;
 static void delete_stop(void){red_down=delete_held=0;}
-static void red_press(void){
+static void delete_press(int key){
+    delete_key=key;
     red_at=CYCLES();delete_held=item_pick();red_down=1;
 }
+static void red_press(void){delete_press(0x3e);}
 static void red_release(void){
-    if(red_down&&CYCLES()-red_at<160000000u&&lib.on&&lib.page==LP_LIST&&!lib.cmd&&!lib.job)
+    if(delete_key==0x3e&&red_down&&CYCLES()-red_at<160000000u&&lib.on&&lib.page==LP_LIST&&!lib.cmd&&!lib.job)
         lib.cmd=LC_CLOSE;
     delete_stop();
 }
@@ -175,7 +189,7 @@ static void delete_service(void){
        (delete_held&&!item_current()))delete_stop();
     uint32_t elapsed=CYCLES()-red_at;
     if(!red_down||!delete_held||elapsed<160000000u){
-        if(delete_popup){op1_save_clock_show(0,-1,-1);delete_popup=0;}
+        if(delete_popup){op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);delete_popup=0;}
         return;
     }
     op1_save_clock_word("DELETING");

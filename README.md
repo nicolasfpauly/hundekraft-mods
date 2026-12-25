@@ -2,6 +2,15 @@
 
 OP-1 original · Hundekraft 3.4 beta 25 · NFP 4.9.0 · FX Presets 0.3.0 · test build
 
+## Development branch · shared controls
+
+Source changes only. The downloads below are unchanged and do **not** include these changes. Build Library 0.3.1, Naming 0.4.1 and FX Presets 0.3.1 with the matching SDK. Use Gestures 0.2.0 for shared profiles. No hardware validation yet.
+
+- Library reads the same optional gesture provider as Naming. The table below applies to editable clips, recordings and loops. With no provider, Library retains its own controls and Naming display settings.
+- Shift + green still duplicates clips and recordings. Green on tapes still opens snapshot or restore. Use Shift + orange to rename a tape snapshot and Shift + blue for reel info with profiles enabled.
+- Grid entry also accepts green. FX, LFO and sequence saves use the native completion tick like Library. Release after two seconds for the tick or keep holding for another second to rename. Naming leaves another plugin's popup label alone.
+- From the repository root run `python3 tests/feedback.py` for the standalone smoke test. Run `sh tests/run.sh` and `sh modules/library/tests/run.sh` with the matching SDK. Rebuild with `sh build.sh library`, `sh build.sh naming`, and `sh build.sh fxpresets`. Keep the shipped checksums separate from test builds.
+
 ## Standalone modules
 
 Original OP-1 · standard Hundekraft 3.4 beta 25. Pick individual files. No firmware patch required for these five builds.
@@ -44,7 +53,7 @@ Install the three matching builds together, then restart once. Pick a profile in
 | Cancel | Grid controls | White | Orange |
 | Delete from browser | Hold Shift + white | Hold Shift + white | Hold orange |
 
-STOCK is a grid-style profile built on HK. These settings apply to preset browsers handled by Naming. Clip and recording browsers still have their own controls.
+STOCK is a grid-style profile built on HK. These settings apply to preset browsers handled by Naming. See the development notes for Library shortcuts.
 
 ### NFP
 

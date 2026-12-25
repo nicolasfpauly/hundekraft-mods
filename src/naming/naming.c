@@ -727,7 +727,7 @@ static void nm_overlay(void *r, int32_t screen)
     op1_preset_ref src;
     if (nm_word) word = nm_word;
     else if (op1_mode_key_held(kind) && op1_preset_source(kind, slot, &src) == 1) word = "OVERWRITING";
-    op1_save_clock_word(word);                  /* the core draws it over SAVING, after the popup (it stays through the done tick) */
+    if(word)op1_save_clock_word(word);                  /* the core draws it over SAVING, after the popup (it stays through the done tick) */
 }
 
 /* one feature holds the hold-to-save back; the browser's white push and Shift + white are ours */

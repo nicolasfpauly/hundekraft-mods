@@ -34,8 +34,8 @@ mkdir -p dist
 case "${1:-all}" in
     capture) set -- plugins/capture ;;
     all) set -- plugins/capture plugins/gestures plugins/fxpresets plugins/naming plugins/scale plugins/trigguard ;;
-    gestures) set -- plugins/gestures ;;
-    *) echo "Usage: ./build.sh [all|keyvel|expression|library|clipeditor|clipeditor-nfp|devices|gestures|capture]" >&2; exit 2 ;;
+    gestures|naming|fxpresets) set -- "plugins/$1" ;;
+    *) echo "Usage: ./build.sh [all|keyvel|expression|library|clipeditor|clipeditor-nfp|devices|gestures|naming|fxpresets|capture]" >&2; exit 2 ;;
 esac
 for folder do
     "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" "$temp/synth_sdk/$folder" -o "dist/${folder##*/}.knl" --toolchain "$TC"
