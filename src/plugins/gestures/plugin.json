@@ -1,0 +1,5 @@
+{
+  "name":"gestures","kind":"feature","symbol":"FEATURE_gestures",
+  "sources":["gestures.c"],"claims":[],"loadable":true,"cold":true,
+  "version":"0.1.0","author":"Nicolas Franck Pauly"
+}

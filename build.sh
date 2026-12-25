@@ -9,6 +9,11 @@ trap 'rm -rf "$temp"' EXIT
 cp -R "$KENNEL/synth_sdk" "$temp/synth_sdk"
 cp -R src/. "$temp/synth_sdk/"
 mkdir -p dist
-for folder in plugins/fxpresets plugins/naming plugins/scale plugins/trigguard; do
+case "${1:-all}" in
+    all) set -- plugins/gestures plugins/fxpresets plugins/naming plugins/scale plugins/trigguard ;;
+    gestures) set -- plugins/gestures ;;
+    *) echo "Usage: ./build.sh [gestures]" >&2; exit 2 ;;
+esac
+for folder do
     "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" "$temp/synth_sdk/$folder" -o "dist/${folder##*/}.knl" --toolchain "$TC"
 done

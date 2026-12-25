@@ -28,6 +28,12 @@
 #include "../op1_feature.h"
 #include "../screens/stroke_font.h"
 
+#include "../op1_link.h"
+#include "../plugins/gestures/gesture_api.h"
+static const gesture_api_v1 *profile(void) {
+    const gesture_api_v1 *g = op1_link_get(GESTURE_LINK,1,sizeof *g);
+    return g && g->version==1 && g->click && g->turn && g->apply ? g : 0;
+}
 #define NAMING_MAX 12
 #define MODE_BROWSER 8                         /* R246's list picker (the preset browser) */
 #define KEY_WHITE 0x3D                         /* encoder pushes 0x3B..0x3E: blue, green, white, red */
@@ -156,6 +162,17 @@ static void ip_confirm(void)
     ip_stop();
     if (n && !same) op1_preset_rename(&nm_ref, t);   /* toasts "renamed" or why not */
 }
+static void profile_edit(const gesture_api_v1 *g, enum gesture_action a, int steps) {
+    if (a == G_CONFIRM) { ip_confirm(); return; }
+    if (a == G_CANCEL) { ip_stop(); return; }
+    int cursor=ip_cur;
+    if (g->apply(a,steps,ip_buf,NAMING_MAX+1,&cursor,ip_set)) {
+        int n=0;
+        while (n<NAMING_MAX && ip_buf[n]) ++n;
+        ip_len=n; ip_cur=cursor;
+        op1_screen_redraw();
+    }
+}
 static int ip_knob(const op1_input *in)        /* a turn while editing: always ours */
 {
     if (in->code > 3) return 1;
@@ -164,6 +181,8 @@ static int ip_knob(const op1_input *in)        /* a turn while editing: always o
     while (ip_acc[in->code] >= DETENT) { ip_acc[in->code] -= DETENT; k++; }
     while (ip_acc[in->code] <= -DETENT) { ip_acc[in->code] += DETENT; k--; }
     if (!k) return 1;
+    const gesture_api_v1 *g=profile();
+    if (g) { profile_edit(g,g->turn(in->code),k); return 1; }
     int c = ip_cur, n = ip_len;
     if (in->code == 0) {                       /* blue: the cursor, 0 .. one past the last character (room for one more) */
         c += k;
@@ -613,9 +632,21 @@ static void nm_event(int id, int32_t arg)       /* main loop */
     op1_snapshot_defer();
 }
 
-static uint8_t green_down;
+static uint8_t green_down, profile_down;
 static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser's white push */
 {
+    unsigned knob = (unsigned)in->code - 0x3B;
+    unsigned bit = in->type == OP1_IN_KEY && knob < 4 ? 1u << knob : 0;
+    if (bit && (profile_down & bit)) {
+        if (!in->pressed) profile_down &= ~bit;
+        return 1;
+    }
+    const gesture_api_v1 *g = bit && in->pressed && in->mode == MODE_BROWSER ? profile() : 0;
+    if (g && ip_on) {
+        profile_down |= bit;
+        profile_edit(g,g->click(1,knob,in->shift),0);
+        return 1;
+    }
     if (in->type == OP1_IN_KEY && in->code == 0x3C && !in->pressed && green_down) { green_down = 0; return 1; }
     if (ip_on) {
         if (in->mode != MODE_BROWSER) ip_stop();                   /* left the browser: nothing renamed */
@@ -637,11 +668,11 @@ static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser
         return 1;
     }
     if (in->mode != MODE_BROWSER || op1_text_entry_open()) return 0;
-    if (in->code == 0x3C && !in->shift) {
+    if (g ? g->click(0,knob,in->shift)==G_RENAME : (in->code == 0x3C && !in->shift)) {
         op1_preset_ref ref;
         int picked = op1_preset_pick(&ref);
         if (picked < 0) return 0;
-        green_down = 1;
+        if (g) profile_down |= bit; else green_down = 1;
         if (!picked) { op1_toast("factory preset"); return 1; }
         ref_copy(&nm_ref, &ref);
         ip_start(&nm_ref);
