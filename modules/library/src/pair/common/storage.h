@@ -259,13 +259,23 @@ static void lib_load_start(int e)
 }
 
 /* ---- preview: the file streamed through two of the editor's playback buffers, 1x into the output ---- */
+/* Standalone Library keeps its original scroll preview. HK caches this
+   choice in RAM. Check it only after scrolling settles, never on manual Play. */
+static int lib_audition_enabled(void)
+{
+    return !op1_link_get("browser.audition",1,8) ||
+           op1_setting_value("browser","preview")==1;
+}
 static void lib_pv_start(void);
 static void lib_pv_service(void)
 {
     if(lib_due){
         if(!lib.on||lib.page!=LP_LIST||lib.job||lib.cmd||lib.dropping||blue_cursor!=lib_source)
             lib_due=0;
-        else if(CYCLES()-lib_at>=LIB_SETTLE)lib_pv_start();
+        else if(CYCLES()-lib_at>=LIB_SETTLE){
+            if(lib_audition_enabled())lib_pv_start();
+            else lib_due=0;
+        }
     }
     if (!lib.pv || !lib.on || !lib_preview_buffer()) { lib.pv = 0; if (lib.pvfd) { op1_file_close(lib.pvfd - 1); lib.pvfd = 0; } return; }
     if(lib_source==SRC_LOOPS){lp_preview();return;}

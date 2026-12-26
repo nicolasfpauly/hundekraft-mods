@@ -36,7 +36,10 @@ int op1_tape_stefan(void){return 0;}
 int op1_tape_track(void){return selected_track;}
 int32_t op1_tape_pos_get(void){return head;}
 int op1_tape_current(void){return tape_id;}
-int32_t op1_setting_value(const char*f,const char*k){return !strcmp(k,"style")?style:name_auto;}
+static int audition;
+int32_t op1_setting_value(const char*f,const char*k){
+ if(!strcmp(f,"browser")){assert(!strcmp(k,"preview"));return audition;}
+ return !strcmp(k,"style")?style:name_auto;}
 
 static int32_t lo=100,hi=9321;
 static int16_t tracks[4][32768];
@@ -169,6 +172,12 @@ static void arm_save(void){
  assert(k(10,1,1));host_cycles+=LP_HOLD;step();assert(k(10,0,1));step();
 }
 int main(void){
+ static const op1_feature_t browser={.name="browser"};
+ static const uint32_t marker[]={8,1};
+ assert(lib_audition_enabled());
+ kn_link_begin(&browser);
+ assert(!op1_link_publish("browser.audition",1,marker,sizeof marker));
+ kn_link_end();
  kn_link_begin(&FEATURE_library);event(OP1_EV_REGISTER,0);kn_link_end();kn_link_freeze();assert(disk_callback==library_disk);event(OP1_EV_BOOT_DONE,0);
  for(int t=0;t<4;t++){
     counts[t]=2;clips[t][0]=(op1_tape_clip){0,4400};clips[t][1]=(op1_tape_clip){4800,10000};
@@ -191,7 +200,14 @@ int main(void){
  assert(k(KEY_TAPE,1,1));step();k(KEY_TAPE,0,0);step();
  assert(lib.on&&preview);op1_input turn={.type=OP1_IN_KNOB,.code=0,.delta=1024,.mode=2};
  input(&turn);step();assert(lib_source==SRC_LOOPS&&lib.n==1);
- turn.code=1;host_cycles=0xffffff00u;input(&turn);step();assert(lib_due&&!lib.pv);
+ assert(!lib_audition_enabled());
+ turn.code=1;input(&turn);host_cycles+=LIB_SETTLE;step();
+ assert(!lib_due&&!lib.pv);
+ for(int i=1;i<=3;i++){tap(0x3b);assert(lib_show_size==i%3&&!lib.pv&&!audition);}
+ tap(0x22);assert(lib.pv);tap(0x23);assert(!lib.pv);
+ audition=1;
+ assert(lib_audition_enabled());
+ host_cycles=0xffffff00u;input(&turn);step();assert(lib_due&&!lib.pv);
  host_cycles+=LIB_SETTLE-1;input(&turn);step();assert(!lib.pv);
  host_cycles++;step();assert(lib.pv&&!lib_due);
  input(&turn);assert(!lib_due&&lib.pv&&!lib.pv_new);

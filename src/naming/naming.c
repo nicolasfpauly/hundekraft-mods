@@ -619,9 +619,14 @@ static void ns_tick(void){
             else if(ns.elapsed>=SAVE_DELAY())op1_toast("not saved");
             return;
         }
-        if(ms>=SAVE_SHOW_MS){
-            ns.visible=1;op1_save_clock_word(0);
-            op1_save_clock_show(ns.kind,ns.slot,save_progress(ms,SAVE_DELAY()));
+        /* R246 already animates this slot down to zero. Until the
+           stock save event it owns the popup. Never restart its counter
+           from a second timebase. On deferral R246 hides the popup, so
+           retain the final position until the real 2 s deadline. */
+        if(ns.gate && !ns.visible && ns.elapsed<SAVE_DELAY()){
+            ns.visible=1;
+            op1_save_clock_word(0);
+            op1_save_clock_show(ns.kind,ns.slot,0);
         }
         if(!ns.gate || ns.elapsed<SAVE_DELAY())return;
         ns.phase=NS_READY;
@@ -666,6 +671,11 @@ static void ns_tick(void){
 
 static void nm_event(int id, int32_t arg)       /* main loop */
 {
+    /* Presence only. An unknown HK setting otherwise reads like an explicit NO. */
+    if(id==OP1_EV_REGISTER){
+        static const uint32_t marker[2]={8,1};
+        op1_link_publish("browser.audition",1,marker,sizeof marker);
+    }
     pv_event(id,arg);
     if(id==OP1_EV_DISK || (id==OP1_EV_MODE && arg!=ns.kind && !(ns.phase==NS_BROWSER&&arg==MODE_BROWSER)))ns.abort=1;
     if (id == OP1_EV_SERVICE) {

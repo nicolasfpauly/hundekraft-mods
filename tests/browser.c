@@ -24,6 +24,11 @@ int op1_key_held_ms(int code){return ms;}
 int op1_key_push(int code,int down){keys++;return 1;}
 static int saved, factory, grids, deleted, changed, preset;
 int op1_link_publish(const char *key,uint16_t v,const void *t,uint32_t s){
+    if(!strcmp(key,"browser.audition")){
+        const uint32_t *hdr=t;
+        assert(v==1&&s==8&&hdr[0]==8&&hdr[1]==1);
+        return 0;
+    }
     assert(!strcmp(key,GESTURE_LINK)&&v==2&&s==sizeof api);link_table=t;return 0;
 }
 const void *op1_link_get(const char *key,uint16_t v,uint32_t s){

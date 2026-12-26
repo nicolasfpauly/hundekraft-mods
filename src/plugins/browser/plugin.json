@@ -1,6 +1,6 @@
 {
   "name": "browser",
-  "version": "0.6.1",
+  "version": "0.6.3",
   "kind": "feature",
   "cold": true,
   "symbol": "FEATURE_browser",
@@ -19,9 +19,9 @@
   "settings": [
     {
       "id": "preview",
-      "label": "SYNTH PREVIEW",
+      "label": "AUDITION",
       "type": "choice",
-      "default": 0,
+      "default": 1,
       "choices": [
         {
           "label": "NO"
@@ -30,7 +30,7 @@
           "label": "YES"
         }
       ],
-      "help": "Play one note after selecting a synth preset."
+      "help": "Hear synth presets and Library items as you scroll."
     }
   ]
 }

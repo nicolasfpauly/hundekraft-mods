@@ -14,7 +14,7 @@ for name in ('gestures','browser','fxpresets','library','clipeditor'):
         table=reloc.settings_decode(obj['ext'][reloc.EXT_SETTINGS])
         row,=table['rows']
         assert table['title']=='BROWSER' and row['id']=='preview'
-        assert row['label']=='SYNTH PREVIEW' and row['default']==0
+        assert row['label']=='AUDITION' and row['default']==1
         assert row['choices']==[('NO',0),('YES',1)]
     imports=set(obj['imports'])
     # Querying whether another editor is open is safe. Opening/closing one is not.

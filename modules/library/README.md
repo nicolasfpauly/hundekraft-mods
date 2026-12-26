@@ -1,8 +1,8 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.0 · experimental
+OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.1 · experimental
 
-Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse and audition the files.
+Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse the files.
 
 <br>
 
@@ -27,7 +27,9 @@ A capture is refused if a boundary would create a clip shorter than the firmware
 
 Press green to enter a folder. Press the scissors to open the selected file in [Clip Editor](https://github.com/nicolasfpauly/clipeditor). Press the scissors again to return to your selection.
 
-Press the blue encoder to cycle between names, durations and file sizes.
+Press blue to cycle names only → duration → file size → names only. This never changes playback.
+
+With Browser 0.6.3, **Settings → Browser → Audition** controls automatic playback on green turns. YES is the default unless a previous choice was saved. NO makes scrolling silent. Play and Stop still work. Without the Browser audition link, Library keeps automatic playback.
 
 <br>
 
@@ -67,7 +69,7 @@ Clip and loop names always use the selected row, including without Gestures. Hol
 
 ## Changes in 0.4.1
 
-Green waits 60 ms for scrolling to settle before starting file playback. Play still works immediately. Turning against a list boundary leaves a playing or paused preview alone. The display checks six visible rows for changes. The numbered indicators below the source list are gone. T1–T4 still select tracks.
+With audition enabled, green waits 60 ms for scrolling to settle before starting file playback. Play still works immediately. Turning against a list boundary leaves a playing or paused preview alone. The display checks six visible rows for changes. The numbered indicators below the source list are gone. T1–T4 still select tracks.
 
 ## Install
 
