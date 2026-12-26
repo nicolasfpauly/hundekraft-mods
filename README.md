@@ -2,7 +2,7 @@
 
 OP-1 original · standard Hundekraft 3.4 · experimental
 
-## Jackpot 0.1.0
+## Jackpot 0.1.1
 
 [Download jackpot.knl](dist/jackpot.knl) · [Controls, supported routes and build instructions](src/plugins/jackpot/README.md)
 

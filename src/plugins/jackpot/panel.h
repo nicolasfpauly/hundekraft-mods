@@ -16,25 +16,30 @@ static void plot(int x,int y,int color,int alpha){
 }
 static int glyph_id(int c){return (unsigned)c<91&&glyph[c].width?c:32;}
 static void text_at(const char*s,int x,int y,int c){
- int len=0;for(const char*t=s;*t;t++)len+=glyph[glyph_id(*t)].width;
- int left=x-len/2,top=px(y)-7;
- for(;*s;s++){
+ int len=0;int n=0;
+ for(;s[n];n++){
+  int w=glyph[glyph_id(s[n])].width;
+  if(len+w>78)break;
+  len+=w;
+ }
+ int left=x-len/2+1,top=px(y)-11;
+ for(;n>0;s++,n--){
   int id=glyph_id(*s),xx=px(left);
-  for(int j=0;j<14;j++)for(int i=0;i<14;i++){
-   int a=glyph[id].alpha[j][i];if(a)plot(xx+i,top+j,c,limit(a*2,0,255));
+  for(int j=0;j<22;j++)for(int i=0;i<20;i++){
+   int a=(glyph[id].alpha[j][i/2]>>((i&1)*4))&15;if(a)plot(xx+i,top+j,c,a*17);
   }
   left+=glyph[id].width;
  }
 }
 static void band(void){
- int r=px(14),cx=px(18),cy=px(80),c=rgb(0x232327,256);
+ int r=px(15),cx=px(19),cy=px(80),c=rgb(0x232327,256);
  for(int i=px(4);i<scrw-px(4);i++){
   int dx=i<cx?cx-i:i>=scrw-cx?i-(scrw-cx-1):0;
   for(int j=-r;j<r;j++)if(dx*dx+j*j<=r*r)plot(i,cy+j,c,255);
  }
 }
 static void ring(int x,int y,int c){
- int r=px(6);
+ int r=px(9);
  for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){
   int d=i*i+j*j;
   int a=limit((r*r+4-d)*32,0,255),b=limit((d-(r-2)*(r-2)+4)*32,0,255);
@@ -49,14 +54,14 @@ static const char*number(char*b,int v,int sign){
 }
 static void paint(int pos,const int16_t*w,int shift,int mask,int age){
  int d=w[1],count=nparams(d,pos);
- const int x[]={49,127,199,267};
+ const int x[]={40,120,200,280};
  band();
  for(int i=0;i<4;i++){
   int offset=(mask&(1<<i))?travel(i,age,mask==15):0;
   int steps=offset/30,sub=offset%30;
   for(int j=-3;j<=3;j++){
-   int y=80+j*30-sub,dist=y>80?y-80:80-y;
-   if(dist>=77)continue;
+   int y=80+((j*30-sub+120)*1084+500)/1000-130,dist=y>80?y-80:80-y;
+   if(dist>=91)continue;
    int v=w[i]+j+steps;const char*s=0;char buf[8];int ink=i,dot=0;
    if(i==0){
     int k=wrap(v,NS);s=sources[k];if(k==CC&&shift&&j==0)s=number(buf,w[4],0);

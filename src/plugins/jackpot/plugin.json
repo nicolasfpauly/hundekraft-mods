@@ -6,5 +6,5 @@
   "sources": ["jackpot.c"],
   "claims": ["lfo:jackpot"],
   "author": "nfp",
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

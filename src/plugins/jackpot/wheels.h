@@ -2,12 +2,12 @@
 #include <stdint.h>
 enum {TAPE,LOOP,CLIP,BPM,BEAT,BAR,KEY,VEL,ATT,DEC,SUS,REL,TX,TY,CLOCK,IDLE,INPUT,
       SUB,BASS,MID,AIR,PEAK,T1,T2,T3,T4,MIX,CC,NS};
-static const char *const sources[NS]={"TAPE POS","LOOP POS","CLIP POS","BPM","BEAT","BAR","KEY MAP","KEY VEL",
- "ATTACK","DECAY","SUSTAIN","RELEASE","TILT X","TILT Y","CLOCK","IDLE","INPUT","SUB","BASS","MID","AIR","PEAK",
- "TRK 1","TRK 2","TRK 3","TRK 4","TAPE MIX","MIDI CC"};
+static const char *const sources[NS]={"TAPE","LOOP","CLIP","BPM","BEAT","BAR","KEY","VELO",
+ "ATT","DECAY","SUS","REL","TILT X","TILT Y","CLOCK","IDLE","INPUT","SUB","BASS","MID","AIR","PEAK",
+ "TRK 1","TRK 2","TRK 3","TRK 4","MIX","CC"};
 enum {INST,ENV,FX,VOL,PITCH,STRIP,SEQ,OUT,LOCATE,TEMPO,ND};
-static const char *const dests[ND]={"SYNTH","ENV","FX","VOLUME","PITCH","STRIP","SEQ","MIDI CC","TAPE POS","BPM"};
-static const char *const envnames[]={"ATTACK","DECAY","SUSTAIN","RELEASE"};
+static const char *const dests[ND]={"SYNTH","ENV","FX","VOL","PITCH","STRIP","SEQ","CC","TAPE","BPM"};
+static const char *const envnames[]={"ATT","DECAY","SUS","REL"};
 static const char *const knobs[]={"BLUE","GREEN","WHITE","RED"};
 static const char *const stripnames[]={"HPF","LPF","FREQ","GAIN","Q","DRIVE","LEVEL"};
 #define MARK 0xDA

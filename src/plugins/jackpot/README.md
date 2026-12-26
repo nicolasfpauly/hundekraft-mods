@@ -1,4 +1,4 @@
-# Jackpot 0.1.0
+# Jackpot 0.1.1
 
 An experimental LFO for the original OP-1 running standard Hundekraft 3.4 beta 27. The module uses the MIDI LFO class, registers a JACKPOT row and stores its routing in the eight LFO words of the sound. It needs a free feature LFO slot. The core supports eight such types including bundled and bridged ones.
 
