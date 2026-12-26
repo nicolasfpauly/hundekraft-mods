@@ -20,7 +20,7 @@ static unsigned ls_ms(void){return (CYCLES()-longsave.start)/400000u;}
 static void ls_release(void){
     unsigned ms=ls_ms();
     longsave.held=0;
-    if(ms>=SAVE_DELAY()+SAVE_RENAME_MS)longsave.rename=1;
+    if(ms>=SAVE_RENAME_AT_MS)longsave.rename=1;
     if(ms<SAVE_DELAY()){
         longsave.cancel=save_cancel(ms,SAVE_DELAY());
         longsave.hide=ms>=SAVE_SHOW_MS;
@@ -68,11 +68,9 @@ static int lp_read(int fd,void *out,int size){
     }
     return 1;
 }
-static int lp_header(int fd){
-    if(!lp_read(fd,&lh,sizeof lh)||lh.magic!=0x31504f4cu||lh.len<1||
-       lh.len>LP_END||!lh.label[0]||lh.label[14]||
-       op1_file_seek(fd,0,2)!=(int)sizeof lh+lh.len*8+4||
-       op1_file_seek(fd,sizeof lh,0)!=(int)sizeof lh)return 0;
+static int lp_valid_header(uint32_t bytes){
+    if(lh.magic!=0x31504f4cu||lh.len<1||lh.len>LP_END||
+       !lh.label[0]||lh.label[14]||bytes!=sizeof lh+lh.len*8u+4u)return 0;
     int k=0;
     for(int t=0;t<4;t++){
         int last=0;
@@ -84,6 +82,10 @@ static int lp_header(int fd){
         }
     }
     return k>0;
+}
+static int lp_header(int fd){
+    return lp_read(fd,&lh,sizeof lh) && lp_valid_header(op1_file_seek(fd,0,2)) &&
+        op1_file_seek(fd,sizeof lh,0)==(int)sizeof lh;
 }
 static void lp_scan(void){
     char path[48],key[16];

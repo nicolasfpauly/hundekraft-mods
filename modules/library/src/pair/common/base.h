@@ -117,7 +117,7 @@ static volatile uint8_t shift_held;
 #include "loop.c"
 #include "pair.h"
 #include "inbox.h"
-#include "exchange.h"
+static char *xcat(char *p,const char*s){while(*s)*p++=*s++;*p=0;return p;}
 #include "reel_disk.h"
 #include "storage.h"
 

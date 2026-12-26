@@ -17,6 +17,9 @@ for name in ('gestures','browser','fxpresets','library'):
         assert row['label']=='SYNTH PREVIEW' and row['default']==0
         assert row['choices']==[('NO',0),('YES',1)]
     imports=set(obj['imports'])
+    if name=='library':
+        assert {'_op1_disk_register','_kn_img_dev','_kn_fat_mount','_kn_fat_flush'} <= imports
+        assert '_kn_nfp_register' not in imports
     if imports-exports: raise ValueError((name,imports-exports))
     addresses={n:0x1e00100+64*i for i,n in enumerate(sorted(imports))}
     for base in (0x1000000,0x1400000):
