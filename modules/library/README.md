@@ -12,6 +12,10 @@ Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape*
 
 ## Loops
 
+<img src="../../images/library-loop-solo.png" alt="Library loop preview with T2 bright and tracks 1, 3 and 4 dimmed" width="640">
+
+*Design preview · Hold T2 to hear track 2 alone. Release it to restore the track selection for Lift.*
+
 1. Stop Tape and set IN and OUT. Hold **Shift + Lift** for two seconds to save. Hold for three seconds to edit the saved loop after writing. Wait for the tick. A tap under 300 ms invokes the original Shift + Lift operation on release, which can cut audio from Tape.
 2. Open **Shift + Tape**, turn blue one step to **Loop** and turn green to browse. **Play** restarts the preview and **Stop** silences it. The four lanes repeat together.
 3. Tap **T1–T4** to toggle tracks. Hold a key for 300 ms during playback to solo that track until release. The selected loop shows four square track keys. During solo only the held track stays bright. Release to see the Lift selection again. Duration or size for the selected loop appears below the list. Press **Lift** to arm the selection and return to Tape.
