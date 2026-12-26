@@ -229,6 +229,11 @@ int main(void){
         cl_host_rows=(int[]){320,376,400}[panel];cl_host_cols=cl_host_rows/2;
         int side=(int[]){14,17,18}[panel];
         lib_draw(NULL);
+        /* Identical audible tracks must have identical pixels in solo and mute. */
+        static uint16_t expected[400*256];
+        memcpy(expected,cl_host_frame,sizeof expected);
+        lp_keys_draw(0,1u<<t,0);
+        assert(memcmp(expected,cl_host_frame,sizeof expected)==0);
         for(int a=0;a<4;a++){
             int x=((2560+157*a)*cl_host_rows+1600)/3200;
             int y=(cl_yedge[8]+cl_yedge[27]-side)/2;

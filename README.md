@@ -11,7 +11,7 @@ Browser 0.6.5 replaces Naming 0.5.0. Remove naming.knl before installing browser
 | [gestures.knl](dist/gestures.knl) | 0.3.0 | One encoder layout |
 | [browser.knl](dist/browser.knl) | 0.6.5 | Synth preview, sound saves and preset editing |
 | [fxpresets.knl](dist/fxpresets.knl) | 0.4.2 | FX, LFO, Endless and Finger presets |
-| [library.knl](dist/library.knl) | 0.5.4 | Clips, loops with temporary solo, recordings and [USB DISK exchange](modules/library#usb-disk-exchange-in-050) |
+| [library.knl](dist/library.knl) | 0.5.5 | Clips, loops with temporary solo, recordings and [USB DISK exchange](modules/library#usb-disk-exchange-in-050) |
 
 **Settings → Browser** has two independent choices. Synth Audition inherits any saved Synth Preview or Audition value. Library Audition starts at YES. Both default to YES on a fresh install. Set either to NO for silent browsing. In Library, Play still previews manually. Press blue to cycle names only → duration → size.
 
@@ -45,7 +45,7 @@ Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware pat
 | --- | --- | --- |
 | [Keyvel](modules/keyvel) | v10 | [keyvel.knl](dist/keyvel.knl) |
 | [Expression](modules/expression) | v6 | [expression.knl](dist/expression.knl) |
-| [Library](modules/library) | 0.5.4 | [library.knl](dist/library.knl) |
+| [Library](modules/library) | 0.5.5 | [library.knl](dist/library.knl) |
 | [Clip Editor](modules/clipeditor) | 0.1.7 | [clipeditor.knl](dist/clipeditor.knl) |
 | [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
 

@@ -464,20 +464,14 @@ static void lp_keys_draw(int row,unsigned mask,unsigned solo){
     const unsigned focus=solo & (0u-solo);
     for(int t=0;t<4;t++){
         const int x0=((2560+157*t)*cl_rows+1600)/3200;
-        int mute=!focus && !(mask&(1u<<t));
-        int dim=focus && focus!=(1u<<t);
+        int dim=!((focus ? focus : mask) & (1u<<t));
         const uint8_t *a=digits+t*side*side;
         for(int y=0;y<side && y0+y<cl_cols;y++)for(int x=0;x<side;x++){
             unsigned alpha=a[y*side+x];
             uint8_t rgb[4]={0,0,0,255};
-            if(mute){
-                if(!x||!y||x==side-1||y==side-1)alpha=150;
-                rgb[0]=rgb[1]=rgb[2]=alpha;
-            }else{
-                unsigned ink=255-alpha;
-                rgb[1]=dim?66+39*ink/255:237*ink/255;
-                rgb[2]=dim?43+39*ink/255:149*ink/255;
-            }
+            unsigned ink=255-alpha;
+            rgb[1]=dim?66+39*ink/255:237*ink/255;
+            rgb[2]=dim?43+39*ink/255:149*ink/255;
             cl_fb[(cl_rows-1-x0-x)*256+y0+y]=cl_565(rgb);
         }
     }
