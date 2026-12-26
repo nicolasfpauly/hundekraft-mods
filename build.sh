@@ -15,6 +15,9 @@ case "${1:-all}" in
         mkdir -p dist/nfp
         cp modules/clipeditor/dist/nfp/clipeditor.knl dist/nfp/
         exit ;;
+    jackpot)
+        "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" src/plugins/jackpot -o dist/jackpot.knl --toolchain "$TC"
+        exit ;;
     devices)
         "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" modules/devices -o dist/devices.knl --toolchain "$TC"
         exit ;;
@@ -33,9 +36,9 @@ fi
 mkdir -p dist
 case "${1:-all}" in
     capture) set -- plugins/capture ;;
-    all) set -- plugins/capture plugins/gestures plugins/fxpresets plugins/browser plugins/scale plugins/trigguard ;;
+    all) set -- plugins/capture plugins/gestures plugins/fxpresets plugins/browser plugins/scale plugins/trigguard plugins/jackpot ;;
     gestures|browser|fxpresets) set -- "plugins/$1" ;;
-    *) echo "Usage: ./build.sh [all|keyvel|expression|library|clipeditor|clipeditor-nfp|devices|gestures|browser|fxpresets|capture]" >&2; exit 2 ;;
+    *) echo "Usage: ./build.sh [all|keyvel|expression|library|clipeditor|clipeditor-nfp|devices|gestures|browser|fxpresets|jackpot|capture]" >&2; exit 2 ;;
 esac
 for folder do
     "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" "$temp/synth_sdk/$folder" -o "dist/${folder##*/}.knl" --toolchain "$TC"

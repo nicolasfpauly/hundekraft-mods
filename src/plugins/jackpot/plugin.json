@@ -1,0 +1,10 @@
+{
+  "name": "jackpot",
+  "kind": "feature",
+  "symbol": "FEATURE_jackpot",
+  "loadable": true,
+  "sources": ["jackpot.c"],
+  "claims": ["lfo:jackpot"],
+  "author": "nfp",
+  "version": "0.1.0"
+}

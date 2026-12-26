@@ -2,6 +2,14 @@
 
 OP-1 original · standard Hundekraft 3.4 · experimental
 
+## Jackpot 0.1.0
+
+[Download jackpot.knl](dist/jackpot.knl) · [Controls, supported routes and build instructions](src/plugins/jackpot/README.md)
+
+A four-reel modulation LFO for standard Hundekraft 3.4 beta 27. Select JACKPOT with Shift + T4. Push an encoder to roll one reel, or hold Shift and push one to roll all four.
+
+![Jackpot host preview at 320 × 160](images/jackpot.gif)
+
 ## Save and rename
 
 Browser 0.6.0 replaces Naming 0.5.0. Remove naming.knl before installing browser.knl in Qennel. Both claim the same save and browser actions. Keep Gestures for the shared editing layout. Back up the previous plugins first and restart once. No firmware patch or profile selection is required.
