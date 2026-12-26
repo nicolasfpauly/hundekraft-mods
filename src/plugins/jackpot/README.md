@@ -1,4 +1,4 @@
-# Jackpot 0.1.1
+# Jackpot 0.1.2
 
 An experimental LFO for the original OP-1 running standard Hundekraft 3.4 beta 27. The module uses the MIDI LFO class, registers a JACKPOT row and stores its routing in the eight LFO words of the sound. It needs a free feature LFO slot. The core supports eight such types including bundled and bridged ones.
 
@@ -7,6 +7,12 @@ An experimental LFO for the original OP-1 running standard Hundekraft 3.4 beta 2
 | Play | Hold Shift |
 | --- | --- |
 | ![Play](../../../images/jackpot.png) | ![Shift](../../../images/jackpot-shift.png) |
+
+## Changes in 0.1.2
+
+The four reels use the original OP-1 glyphs at 90% of the previous height. Labels use up to four characters, including TLTX, TLTY, DCAY, SYNT, PTCH and STRP. The parameter and depth reels make room for longer values while Shift is held.
+
+The selected bank now samples modulation on HK’s 64-sample clock. STRP, SEQ and outgoing CC can follow a moving source without a key press. KEY and VELO still need a note. Instrument, pitch, envelope and effect changes are applied when the corresponding audio pass runs. A silent instrument stays silent. Tape locate and BPM changes remain manual.
 
 ## Playing
 
@@ -48,4 +54,4 @@ Use the stock source archive for beta 27, Kennel commit 57f5b3dd28d0346c791a0c3f
 
 The last command uses ImageMagick to regenerate the two PNGs and the scripted GIF. The sanitised host checks use simulated firmware calls and the actual wheel, rendering, controller and modulation code. They cover 10,000 draws, 28 inputs, mode restrictions, depth, transport guards, MIDI throttling, parameter routing and three panel layouts. Hardware loading, audio timing, coexistence with other consumers of HK's shared master listener, and preset save/reload still need an OP-1 test. Back up sounds before testing.
 
-Firmware bindings follow the SDK examples Heaven's Gates, Quad, Pinboard and the core mixer. See LICENSE and NOTICE at the repository root. The bitmap atlas uses OG UI Rounded Original.
+Firmware bindings follow the SDK examples Heaven's Gates, Quad, Pinboard and the core mixer. See LICENSE and NOTICE at the repository root. The bitmap atlas uses the stock OP-1 R246 opfont.svg outlines.

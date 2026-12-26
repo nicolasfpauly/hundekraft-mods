@@ -68,7 +68,7 @@ static void screen(void*scr,int dt){
  if(!valid(w))return;
  uint32_t age=blocks-spin_at;
  int mask=spin_mask;
- if(age>1450||spin_pos!=pos||spin_slot!=CUR_SLOT(pos))mask=0;
+ if(age>1510||spin_pos!=pos||spin_slot!=CUR_SLOT(pos))mask=0;
  int shift=op1_shift_held()&&mask==0;
  uint32_t sig=shift+2*pos+(mask?age*31+mask*4096:0);
  for(int i=0;i<5;i++)sig=sig*131u+w[i];
@@ -84,7 +84,7 @@ static const op1_screen_t panel={init,screen};
 
 static volatile int note,velocity,midi[120],input_level;
 static volatile int active=-1,source=-1,slow,beat_phase,beat_count;
-static volatile uint32_t last_apply;
+static volatile uint32_t last_sample;
 
 static void down(const op1_note*n,int param){
  (void)param;note=limit(n->note,0,127)*258;velocity=limit(n->velocity,0,127)*258;
@@ -102,14 +102,20 @@ static int observer(const int16_t*in,int src,int jack,uint32_t rate){
  if(source==INPUT)input_level=peak64(in);
  return 0;
 }
-static void tick(const op1_beat_t*b){
+static void advance(void);
+static void beat_update(const op1_beat_t*b){
  static int prev;
- blocks++;
+
  if(!b||b->len<1||b->next<0||b->next>b->len)return;
  int div=b->len>>15;
  int p=div?limit((b->len-b->next)/div,0,32767):0;
  if(p+16384<prev)beat_count=(beat_count+1)&3;
  prev=p;beat_phase=p;
+}
+static void tick(const op1_beat_t*b){
+ blocks++;
+ beat_update(b);
+ advance();
 }
 static op1_tape_clip clips[512];
 static int nclips,track=-1;
@@ -143,7 +149,7 @@ static void service(void){
  if(blocks-last<6)return;
  last=blocks;
  int s=source,p=active;
- if(p<0||blocks-last_apply>5){s=-1;source=-1;cc_prev=-1;}
+ if(p<0||blocks-last_sample>5){s=-1;source=-1;cc_prev=-1;}
  if(listening&&(s<SUB||s>PEAK)){op1_listen(0);listening=0;}
  if(s<0){previous=-1;slow=0;return;}
  if(s!=previous){slow=0;previous=s;refresh=1;}
@@ -158,7 +164,7 @@ static void service(void){
   slow=limit(v,0,32767);
  }else if(s<=BPM||s==CLOCK||s==IDLE)slow=slow_read(s);
  int16_t*w=live(p);
- if(valid(w)&&w[1]==OUT&&w[3]!=10&&LFO_ON(p)){
+ if(p==VIEW_POS()&&MIDI_CLASS(p)&&valid(w)&&w[1]==OUT&&w[3]!=10&&LFO_ON(p)){
   int v=limit(64+(depth(value,w[3])>>9),0,127);
   if((cc_prev!=w[2]||cc_val!=v)&&blocks-out_at>=23){
    uint8_t msg[3]={0xb0,(uint8_t)w[2],(uint8_t)v};
@@ -184,15 +190,28 @@ static int sample(int s,int cc){
  default:return slow;
  }
 }
-/* The FX pass runs once per block even with the effect off. Cache the source
- * there, so six simultaneous voices never ask for six sidechain blocks. */
+/* Sample once on the block clock, even when no voice is rendering. */
 static void read_block(const int16_t*w,int pos){
  int s=w[0];
- if(active!=pos||source!=s||blocks-last_apply>5){slow=0;value=0;}
- active=pos;source=s;last_apply=blocks;
+ if(active!=pos||source!=s||blocks-last_sample>5){slow=0;value=0;}
+ active=pos;source=s;last_sample=blocks;
  int raw_value=sample(s,w[4]),diff=raw_value-value;
  int smooth=s>=INPUT&&s<=MIX?(diff>0?2:6):s==VEL||s==KEY?0:3;
  int step=diff/(1<<smooth);value+=step?step:diff;
+}
+static void advance(void){
+ int pos=VIEW_POS();
+ const int16_t*w=live(pos);
+ if(!MIDI_CLASS(pos)||!valid(w)||!LFO_ON(pos)){
+  active=-1;source=-1;value=0;return;
+ }
+ read_block(w,pos);
+ int k=w[2];int16_t m=depth(value,w[3]);
+ if(w[1]==STRIP&&k<7){
+  int16_t bus[7]={0};bus[k]=m;op1_bus_mod_set(OP1_BUS_SRC_SOUND,pos,bus);
+ }else if(w[1]==SEQ&&k<4){
+  int16_t seq[4]={0};seq[k]=m;op1_seq_mod_set(OP1_SEQ_SRC_SOUND,pos,seq);
+ }
 }
 static void pitch(int m){
  /* Piecewise linear interpolation between semitones. Ratio in Q14. */
@@ -221,16 +240,11 @@ static int apply(void*self,const int16_t*w,int pass){
  (void)self;int pos=pass>=3;
  if(!valid(w)||!LFO_ON(pos))return 0;
  int fx=pass==2||pass==5;
- if(fx)read_block(w,pos);
- if(active!=pos||source!=w[0]||blocks-last_apply>2)return 0;
+ if(active!=pos||source!=w[0]||blocks-last_sample>2)return 0;
  int d=w[1],k=w[2];int16_t m=depth(value,w[3]);
  if(!m){if(fx&&d==VOL)gain(pos,0);return 0;}
  if(fx){
-  if(d==STRIP&&k<7){
-   int16_t bus[7]={0};bus[k]=m;op1_bus_mod_set(OP1_BUS_SRC_SOUND,pos,bus);
-  }else if(d==SEQ&&k<4){
-   int16_t seq[4]={0};seq[k]=m;op1_seq_mod_set(OP1_SEQ_SRC_SOUND,pos,seq);
-  }else if(d==VOL)gain(pos,m);
+  if(d==VOL)gain(pos,m);
   else if(d==FX&&k<4){
    int type=pos?DRUM_FX_TYPE():SYNTH_FX_TYPE();
    if((unsigned)type>=32)return 0;

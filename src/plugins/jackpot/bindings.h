@@ -26,3 +26,5 @@
 #define VIEW_POS()       (*(volatile int *)0x01DE4C40 == 1)        /* the mode on screen: 0 synth, 1 drum (as the page) */
 #define CUR_SLOT(pos)    ((pos) ? DRUM_SLOT() : SYNTH_SLOT())
 #define ACCEL_XYZ ((const volatile int16_t*)0xFF801054)
+/* SDK dispatcher.c, lfo_is_midi. Ignore residual data after type changes. */
+#define MIDI_CLASS(pos) (((const volatile int *)((pos)?0xFF8013A4:0xFF801384))[CUR_SLOT(pos)]==OP1_LFO_CLASS_MIDI)

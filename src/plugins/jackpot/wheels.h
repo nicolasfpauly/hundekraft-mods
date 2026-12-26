@@ -3,13 +3,13 @@
 enum {TAPE,LOOP,CLIP,BPM,BEAT,BAR,KEY,VEL,ATT,DEC,SUS,REL,TX,TY,CLOCK,IDLE,INPUT,
       SUB,BASS,MID,AIR,PEAK,T1,T2,T3,T4,MIX,CC,NS};
 static const char *const sources[NS]={"TAPE","LOOP","CLIP","BPM","BEAT","BAR","KEY","VELO",
- "ATT","DECAY","SUS","REL","TILT X","TILT Y","CLOCK","IDLE","INPUT","SUB","BASS","MID","AIR","PEAK",
- "TRK 1","TRK 2","TRK 3","TRK 4","MIX","CC"};
+ "ATT","DCAY","SUS","REL","TLTX","TLTY","CLCK","IDLE","INPT","SUB","BASS","MID","AIR","PEAK",
+ "TRK1","TRK2","TRK3","TRK4","MIX","CC"};
 enum {INST,ENV,FX,VOL,PITCH,STRIP,SEQ,OUT,LOCATE,TEMPO,ND};
-static const char *const dests[ND]={"SYNTH","ENV","FX","VOL","PITCH","STRIP","SEQ","CC","TAPE","BPM"};
-static const char *const envnames[]={"ATT","DECAY","SUS","REL"};
-static const char *const knobs[]={"BLUE","GREEN","WHITE","RED"};
-static const char *const stripnames[]={"HPF","LPF","FREQ","GAIN","Q","DRIVE","LEVEL"};
+static const char *const dests[ND]={"SYNT","ENV","FX","VOL","PTCH","STRP","SEQ","CC","TAPE","BPM"};
+static const char *const envnames[]={"ATT","DCAY","SUS","REL"};
+static const char *const knobs[]={"BLUE","GREN","WHTE","RED"};
+static const char *const stripnames[]={"HPF","LPF","FREQ","GAIN","Q","DRVE","LEVL"};
 #define MARK 0xDA
 #define SIGNATURE ((int16_t)0xDA01)
 #define END_SAMPLE 0xf23fa0
@@ -70,9 +70,12 @@ static int depth(int input,int amount){
 /* Displacement left to travel in logical pixels, audio blocks at 44100/64. */
 static int travel(int col,int elapsed,int all){
  int stop=all?416+col*300:280;
- if(elapsed>=stop+76)return 0;
- if(elapsed>=stop)return -(4*(stop+76-elapsed)+38)/76;
+ int t0=elapsed-stop;
+ if(t0>=192)return 0;
+ if(t0>=128)return -((192-t0)+32)/64;
+ if(t0>=72)return 3-((t0-72)*4+28)/56;
+ if(t0>=0)return -8+(t0*11+36)/72;
  int t=stop-elapsed;
- if(t<115)return (t*t*30)/(115*115)-4;
- return 26+(t-115)*30/60;
+ if(t<115)return (t*t*30)/(115*115)-8;
+ return 22+(t-115)*30/60;
 }

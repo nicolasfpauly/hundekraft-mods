@@ -17,7 +17,7 @@ static void plot(int x,int y,int color,int alpha){
 static int glyph_id(int c){return (unsigned)c<91&&glyph[c].width?c:32;}
 static void text_at(const char*s,int x,int y,int c){
  int len=0;int n=0;
- for(;s[n];n++){
+ for(;n<4&&s[n];n++){
   int w=glyph[glyph_id(s[n])].width;
   if(len+w>78)break;
   len+=w;
@@ -52,9 +52,15 @@ static const char*number(char*b,int v,int sign){
  if(v>=10)*t++='0'+v/10%10;
  *t++='0'+v%10;*t=0;return b;
 }
+/* Keep the centre clear, then attenuate towards black at the edges. */
+static int brightness(int dist){
+ int t=limit(dist-10,0,77);
+ return (77-t)*(77-t)*256/5929;
+}
 static void paint(int pos,const int16_t*w,int shift,int mask,int age){
  int d=w[1],count=nparams(d,pos);
- const int x[]={40,120,200,280};
+ const int compact[]={72,157,221,266},labels[]={72,146,211,274};
+ const int *x=d<=FX&&!shift?compact:labels;
  band();
  for(int i=0;i<4;i++){
   int offset=(mask&(1<<i))?travel(i,age,mask==15):0;
@@ -70,7 +76,7 @@ static void paint(int pos,const int16_t*w,int shift,int mask,int age){
     while(off){int dir=off>0?1:-1;k=nextdest(k,pos,dir);off-=dir;}
     s=k==INST&&pos?"DRUM":dests[k];
    }else if(i==2){
-    if(count==1&&offset>0&&j!=0){ring(x[i],y,rgb(colors[wrap(v,4)],limit(256-dist*32/10,0,256)));continue;}
+    if(count==1&&offset>0&&j!=0){ring(x[i],y,rgb(colors[wrap(v,4)],brightness(dist)));continue;}
     if(count==1&&j!=0)continue;
     int k=wrap(v,count);ink=k&3;
     if(d<=FX){dot=!shift;s=d==ENV?envnames[k]:knobs[k];}
@@ -82,7 +88,7 @@ static void paint(int pos,const int16_t*w,int shift,int mask,int age){
     if(!offset&&(v<0||v>20))continue;
     s=number(buf,(wrap(v,21)-10)*10,1);
    }
-   int light=limit(256-dist*32/10,0,256);
+   int light=brightness(dist);
    int c=rgb(colors[ink],light);
    if(dot)ring(x[i],y,c);else text_at(s,x[i],y,c);
   }
