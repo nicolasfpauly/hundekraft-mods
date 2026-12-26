@@ -1,6 +1,6 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 25 · standard · 0.4.0 · experimental
+OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.4.1 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse and audition the files.
 
@@ -43,13 +43,17 @@ To copy an existing clip from Tape, stop the head over the clip and hold Tape fo
 
 The screenshots above show the earlier 0.2.0 layout with example files with OG UI Rounded V5 on a 320 × 160 grid.
 
+## Changes in 0.4.1
+
+Green waits 60 ms for scrolling to settle before starting file playback. Play still works immediately. Turning against a list boundary leaves a playing or paused preview alone. The display checks six visible rows for changes. The numbered indicators below the source list are gone. T1–T4 still select tracks.
+
 ## Install
 
 [library.knl](../../dist/library.knl)
 
 Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths. This version does not add USB DISK folders.
 
-The standalone build passed host simulations with mocked device services and a beta 25 import and relocation check. Hardware verification is outstanding.
+The standalone build passed host simulations with mocked device services and a beta 27 import and relocation check. Hardware verification is outstanding.
 
 ## Build
 

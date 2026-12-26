@@ -189,7 +189,10 @@ int main(void){
  assert(k(KEY_TAPE,1,1));step();k(KEY_TAPE,0,0);step();
  assert(lib.on&&preview);op1_input turn={.type=OP1_IN_KNOB,.code=0,.delta=1024,.mode=2};
  input(&turn);step();assert(lib_source==SRC_LOOPS&&lib.n==1);
- turn.code=1;input(&turn);step();assert(lib.pv);
+ turn.code=1;host_cycles=0xffffff00u;input(&turn);step();assert(lib_due&&!lib.pv);
+ host_cycles+=LIB_SETTLE-1;input(&turn);step();assert(!lib.pv);
+ host_cycles++;step();assert(lib.pv&&!lib_due);
+ input(&turn);assert(!lib_due&&lib.pv&&!lib.pv_new);
  int16_t l[64],r[64];
  for(int j=0;j<340;j++){
     preview(l,r);

@@ -700,8 +700,11 @@ static void ns_tick(void){
     }
 }
 
+#include "preview.h"
+
 static void nm_event(int id, int32_t arg)       /* main loop */
 {
+    pv_event(id,arg);
     if(id==OP1_EV_DISK || (id==OP1_EV_MODE && arg!=ns.kind && !(ns.phase==NS_BROWSER&&arg==MODE_BROWSER)))ns.abort=1;
     if (id == OP1_EV_SERVICE) {
         ns_tick();                 /* the delete clock; the in-place edit ends when the browser is left */
@@ -763,6 +766,7 @@ static void nm_event(int id, int32_t arg)       /* main loop */
 static uint8_t green_down, profile_down;
 static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser's white push */
 {
+    pv_input(in);
     ns_input(in);
     unsigned knob = (unsigned)in->code - 0x3B;
     unsigned bit = in->type == OP1_IN_KEY && knob < 4 ? 1u << knob : 0;
@@ -851,7 +855,7 @@ static void nm_overlay(void *r, int32_t screen)
 /* one feature holds the hold-to-save back; the browser's white push and Shift + white are ours */
 static const char *const nm_claims[] = { "snapshot.save", "key:browser:white", "key:browser:shift+white", "key:browser:red",
                                          "key:browser:turn", 0 };
-const op1_feature_t FEATURE_naming = {
-    .api = OP1_FEATURE_API, .priority = 600, .name = "naming", .event = nm_event, .input = nm_input,
+const op1_feature_t FEATURE_browser = {
+    .api = OP1_FEATURE_API, .priority = 600, .name = "browser", .note_in = &pv_notes, .event = nm_event, .input = nm_input,
     .overlay = nm_overlay, .claims = nm_claims,
 };

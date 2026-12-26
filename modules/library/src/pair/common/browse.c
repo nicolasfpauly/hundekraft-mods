@@ -182,5 +182,5 @@ static void restore_browser(void){
 }
 static void request_source(int src){
     if(src!=NAV_ENTER)blue_cursor=src;
-    lib.pv=0;nav_target=src;lib.cmd=LC_BROWSE;
+    lib_pv_stop();nav_target=src;lib.cmd=LC_BROWSE;
 }

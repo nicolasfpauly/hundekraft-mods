@@ -5,8 +5,19 @@
 #define op1_text_draw(...) ((void)0)
 #include <assert.h>
 #include <string.h>
-#include "plugins/naming/naming_feature.c"
+static unsigned test_now;
+#define PV_NOW() test_now
+#define PV_SLOT() 0
+#include "plugins/browser/browser_feature.c"
 #include "plugins/gestures/gestures.c"
+static int enabled,ons,offs,loaded_alt,recording;
+static void (*after)(const op1_input *);
+int op1_input_after(void (*fn)(const op1_input *)){after=fn;return 0;}
+int op1_tape_transport(void){return recording?OP1_TAPE_RECORDING:OP1_TAPE_STOPPED;}
+void op1_key_down(const op1_note *n,int param){
+    assert(n->note==60&&!n->send_midi&&n->velocity==96);ons++;pv_down(n,param);
+}
+void op1_key_up(const op1_note *n){assert(n->note==60);offs++;pv_up(n);}
 static const void *link_table;
 static int ms,slotSaved,delayed,source,bank,keys;
 int op1_key_held_ms(int code){return ms;}
@@ -18,13 +29,13 @@ int op1_link_publish(const char *key,uint16_t v,const void *t,uint32_t s){
 const void *op1_link_get(const char *key,uint16_t v,uint32_t s){
     assert(!strcmp(key,GESTURE_LINK)&&v==2&&s==sizeof api);return link_table;
 }
-int op1_preset_pick(op1_preset_ref *p){memset(p,0,sizeof *p);p->kind=bank;strcpy(p->folder,"engine");strcpy(p->name,changed?"ALT":"BAS");return !factory;}
+int op1_preset_pick(op1_preset_ref *p){memset(p,0,sizeof *p);p->kind=bank;p->user=!factory;strcpy(p->folder,"engine");strcpy(p->name,changed?"ALT":"BAS");return !factory;}
 int op1_preset_rename(const op1_preset_ref *p,const char *s){assert(!strcmp(s,"bass"));++saved;return 0;}
 int op1_text_entry_open(void){return 0;}
 int op1_text_entry(const op1_text_entry_t*t){++grids;return 0;}
 void op1_edit_owns_turns(int on){}
 void op1_toast(const char *s){}
-int32_t op1_setting_value(const char *k,const char *i){return !strcmp(k,"gestures")?preset:1;}
+int32_t op1_setting_value(const char *k,const char *i){if(!strcmp(k,"browser"))return enabled;return !strcmp(k,"gestures")?preset:1;}
 void op1_save_clock_show(int k,int s,int c){}
 static void green(int sh){
     op1_input in={.type=OP1_IN_KEY,.code=0x3c,.mode=MODE_BROWSER,.pressed=1,.shift=sh};
@@ -33,7 +44,7 @@ static void green(int sh){
 int op1_preset_delete(const op1_preset_ref *r){++deleted;return 0;}
 void op1_snapshot_defer(void){delayed++;}
 int op1_snapshot_save(int a,int b,const char *c){slotSaved++;source=1;return 0;}
-int op1_preset_source(int a,int b,op1_preset_ref *c){memset(c,0,sizeof *c);c->kind=a;strcpy(c->name,"BAS");strcpy(c->folder,"engine");return source?1:-1;}
+int op1_preset_source(int a,int b,op1_preset_ref *c){memset(c,0,sizeof *c);c->kind=a;strcpy(c->name,loaded_alt?"ALT":"BAS");strcpy(c->folder,"engine");return factory?0:source?1:-1;}
 int op1_preset_overwrite(int a,int b){return -1;}
 int op1_save_clock(int*a,int*b){return 0;}
 void op1_save_clock_word(const char*w){}
@@ -43,6 +54,11 @@ static void press(int code,int down,int shift){
     assert(nm_input(&in));
 }
 static void tick(int n){while(n--)nm_event(OP1_EV_SERVICE,0);}
+static void scroll(int row){
+    op1_input turn={.type=OP1_IN_KNOB,.code=1,.delta=1024,.mode=MODE_BROWSER};
+    assert(!nm_input(&turn));changed=row;after(&turn);
+}
+static void advance(unsigned ms){test_now+=PV_MS(ms);tick(1);}
 int main(void){
     register_profile(OP1_EV_REGISTER,0);
     for(bank=0;bank<2;bank++){
@@ -72,4 +88,18 @@ int main(void){
     }
     factory=1;green(1);assert(!ip_on&&saved==2);
     factory=0;link_table=0;green(0);green(0);assert(!ip_on&&saved==2);
+
+    nm_event(OP1_EV_REGISTER,0);source=1;changed=0;loaded_alt=1;
+    scroll(1);advance(150);assert(!ons&&!pv_pending);
+    enabled=1;test_now=0xffff0000u;scroll(0);advance(50);scroll(1);advance(119);assert(!ons);
+    advance(1);assert(ons==1);scroll(1);advance(449);assert(!offs);
+    advance(1);assert(offs==1);
+    scroll(0);advance(130);assert(ons==1);loaded_alt=0;advance(20);assert(ons==2);
+    scroll(1);advance(1);assert(offs==2);advance(1001);assert(ons==2&&!pv_pending);
+    bank=1;scroll(0);advance(150);assert(!pv_pending&&ons==2);
+    bank=0;factory=1;loaded_alt=1;scroll(1);advance(120);assert(ons==3);
+    nm_event(OP1_EV_MODE,0);assert(offs==3);
+    recording=1;scroll(0);advance(200);assert(!pv_pending&&ons==3);
+    recording=0;scroll(1);pv_down(&audition,0);advance(200);pv_up(&audition);assert(ons==3);
+    scroll(0);nm_event(OP1_EV_DISK,1);advance(120);assert(!pv_pending);
 }

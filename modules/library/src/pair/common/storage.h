@@ -48,7 +48,11 @@ static int32_t lib_save_head;
 static char lib_suggest[LIB_NAME + 1];
 
 static int16_t *lib_preview_buffer(void) { return lib_direct ? lib_direct_rb : te.t >= 0 ? te.rb : 0; }
-static void lib_direct_close(void) { opening_list=0;lib.pv = 0; lib.on = 0; lib_direct = 0; reset_source(); lib.page = LP_LIST; }
+/* Green turns schedule one read for the settled row. Play stays immediate. */
+#define LIB_SETTLE (60u*400000u)
+static volatile unsigned lib_due, lib_at;
+static void lib_pv_stop(void) { lib_due=0;lib.pv = 0; }
+static void lib_direct_close(void) { lib_due=0;opening_list=0;lib.pv = 0; lib.on = 0; lib_direct = 0; reset_source(); lib.page = LP_LIST; }
 static char lib_nm[LIB_NAME + 1];            /* the name being typed */
 
 static char *lib_cat(char *p, const char *s) { while (*s) *p++ = *s++; *p = 0; return p; }
@@ -116,7 +120,6 @@ static int lib_trim(char *s)                             /* trailing blanks off;
     while (k > 0 && (s[k - 1] == ' ' || s[k - 1] == '.')) s[--k] = 0;
     return k;
 }
-static void lib_pv_stop(void) { lib.pv = 0; }
 
 /* ---- save ---- */
 static int lib_clip_at(int track, int32_t head, int32_t *a, int32_t *b)
@@ -304,8 +307,14 @@ static void lib_load_start(int e)
 }
 
 /* ---- preview: the file streamed through two of the editor's playback buffers, 1x into the output ---- */
+static void lib_pv_start(void);
 static void lib_pv_service(void)
 {
+    if(lib_due){
+        if(!lib.on||lib.page!=LP_LIST||lib.job||lib.cmd||lib.dropping||blue_cursor!=lib_source)
+            lib_due=0;
+        else if(CYCLES()-lib_at>=LIB_SETTLE)lib_pv_start();
+    }
     if (!lib.pv || !lib.on || !lib_preview_buffer()) { lib.pv = 0; if (lib.pvfd) { op1_file_close(lib.pvfd - 1); lib.pvfd = 0; } return; }
     if(lib_source==SRC_LOOPS){lp_preview();return;}
     if (lib.pv_new) {                                    /* PLAY on an entry: from its start */
@@ -327,8 +336,9 @@ static void lib_pv_service(void)
         return;
     }
 }
-static void lib_pv_start(void)                           /* key thread */
+static void lib_pv_start(void)                           /* Play or settled scroll */
 {
+    lib_due=0;
     if (lib_source==SRC_TAPES || lib.job || lib.sel >= lib.n || lib.e[lib.sel].len<=0) return;
     lib.pv = 0;
     lib.pv_idx = lib.e[lib.sel].idx; lib.pv_len = lib.e[lib.sel].len; lib.pv_pos = 0;
@@ -478,7 +488,7 @@ static int lib_knob(int knob, int delta)
         lastBlue=now;
         if(n){
             int dest=lp_source(clampi(lp_row(blue_cursor)+n,0,5));
-            if(dest!=blue_cursor){lib.pv=0;blue_cursor=(uint8_t)dest;op1_screen_redraw();}
+            if(dest!=blue_cursor){lib_pv_stop();blue_cursor=(uint8_t)dest;op1_screen_redraw();}
         }
         return 1;
     }
@@ -504,8 +514,13 @@ static int lib_knob(int knob, int delta)
     if(lib.page!=LP_LIST)return 1;
 
     if(knob!=1||!lib.n)return 1;
+    int k=clampi(lib.sel+st,0,lib.n-1);
+    if(k==lib.sel&&(lib.pv||lib_due))return 1;
+    lib_pv_stop();
+    lib.sel=(uint8_t)k;
+    lib_at=CYCLES();lib_due=1;
     if(lib_source==SRC_LOOPS)op1_screen_redraw();
-    int k=lib.sel+st;lib.sel=(uint8_t)(k<0?0:k>=lib.n?lib.n-1:k);lib_pv_stop();lib_pv_start();return 1;
+    return 1;
 }
 static int lib_s_key(int code)                           /* S1 / S2 / S3 with the editor open: 1 */
 {

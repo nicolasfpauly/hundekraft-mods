@@ -448,7 +448,12 @@ static void lib_draw(void *r)
        Include every visible value, including the inline name and cursor. */
     uint32_t h=0x434c0300u;
     h=h*33+rs_menu;h=h*33+rs_choice;h=h*33+rs_writing;h=h*33+snap_pct;h=h*33+snap_check;h=h*33+lib.job;h=h*33+blue_cursor;h=h*33+lib_source;h=h*33+lib.sel;h=h*33+lib.n;h=h*33+lib.page;h=h*33+lib_show_size;
-    for(int i=0;i<lib.n&&i<LIB_MAX;i++){h=h*33+(uint32_t)lib.e[i].len;for(int k=0;k<LIB_NAME&&lib.e[i].name[k];k++)h=h*33+(uint8_t)lib.e[i].name[k];}
+    /* Hash exactly the window we render, including inline changes. */
+    int n=lib.n,sel=lib.sel;
+    if(n>LIB_MAX)n=LIB_MAX;
+    if(sel>=n)sel=n-1;
+    int first=sel-2;if(first>n-6)first=n-6;if(first<0)first=0;
+    for(int i=first;i<n&&i<first+6;i++){h=h*33+(uint32_t)lib.e[i].len;for(int k=0;k<LIB_NAME&&lib.e[i].name[k];k++)h=h*33+(uint8_t)lib.e[i].name[k];}
     if(lib.page==LP_RENAME){h=h*33+lib_ren_cursor;for(int k=0;k<LIB_NAME&&lib_edit_name[k];k++)h=h*33+(uint8_t)lib_edit_name[k];}
     op1_screen_hash(0,h*33+lp.mask);
     cl_rect(r,0,0,320,160,cl_black);
@@ -466,15 +471,6 @@ static void lib_draw(void *r)
     cl_rect(r,162,9,1,132,cl_blue);
 
     if(src!=lib_source)return;
-    if(src==SRC_LOOPS){
-        for(int t=0;t<4;t++){
-            int x=53+t*27,on=lp.mask&(1<<t);
-            char digit[2]={'1'+t,0};
-            cl_rect(r,x,141,21,16,on?cl_green:c_grey);
-            if(!on)cl_rect(r,x+1,142,19,14,cl_black);
-            cl_native(r,47+t+4*on,x+7,143,11,0,digit,on?cl_black:c_white,on?cl_green:cl_black,12);
-        }
-    }
     if(lib.job==LJ_SNAP){
         int pct=snap_pct;
         cl_native(r,46,172,56,13,0,rs_writing?"restoring":snap_check?"checking":"saving",cl_green,cl_black,130);
@@ -482,10 +478,7 @@ static void lib_draw(void *r)
         if(pct>0)cl_rect(r,172,80,pct*127/100,2,c_green);
         return;
     }
-    int n=lib.n,sel=lib.sel;
     if(!n){cl_native(r,40,172,12,13,0,src?"empty":"no clips",c_grey,cl_black,110);return;}
-    if(sel>=n)sel=n-1;
-    int first=sel-2;if(first>n-6)first=n-6;if(first<0)first=0;
     // Adapt the sbrowse.c scroll indicator to six rows.
     if(n>6){
         int y0=8+129*first/n, y1=8+129*(first+6)/n;
