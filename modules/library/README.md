@@ -1,6 +1,6 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.3 · experimental
+OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.4 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse the files.
 
@@ -13,8 +13,8 @@ Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape*
 ## Loops
 
 1. Stop Tape and set IN and OUT. Hold **Shift + Lift** for two seconds to save. Hold for three seconds to edit the saved loop after writing. Wait for the tick. A tap under 300 ms invokes the original Shift + Lift operation on release, which can cut audio from Tape.
-2. Open **Shift + Tape**, turn blue one step to **Loops** and turn green to browse. **Play** restarts the preview and **Stop** silences it. The four lanes repeat together.
-3. Tap **T1–T4** to toggle tracks. Hold a key for 300 ms during playback to solo that track until release. White side bars mark the solo. Filled numbers under the ear show the tracks selected for Lift, even during solo. Press **Lift** to arm the selection and return to Tape.
+2. Open **Shift + Tape**, turn blue one step to **Loop** and turn green to browse. **Play** restarts the preview and **Stop** silences it. The four lanes repeat together.
+3. Tap **T1–T4** to toggle tracks. Hold a key for 300 ms during playback to solo that track until release. The selected loop shows four square track keys. During solo only the held track stays bright. Release to see the Lift selection again. Duration or size for the selected loop appears below the list. Press **Lift** to arm the selection and return to Tape.
 4. Locate an empty destination and press **Drop** with Tape stopped. The selected lanes return to their original track numbers. **Stop** on Tape cancels a pending selection. A successful Drop consumes it.
 
 Loops uses its own file-backed selection because the stock clipboard accepts a single track or all four. The normal clipboard is separate. A subsequent native Drop can paste its previous contents. With Gestures 0.3.0, press **green** to rename, **Shift + green** to confirm or **orange** to cancel. Hold orange for two seconds to delete it.

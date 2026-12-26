@@ -454,6 +454,34 @@ static void cl_native(void*r,int id,int x,int y,int sz,int right,const char*text
 #endif
 // Stock text uses lower-case codes for capitals. Preserve case on disk.
 static char label_char(char c){return c>='A'&&c<='Z'?c+32:c;}
+#include "../common/assets/track_digits.h"
+/* Figma 636:5262. Draw in physical pixels so all four keys stay square. */
+static void lp_keys_draw(int row,unsigned mask,unsigned solo){
+    const int side=cl_rows==320?14:cl_rows==376?17:18;
+    const uint8_t *digits=side==14?track14:side==17?track17:track18;
+    const int top=cl_yedge[8+22*row],bottom=cl_yedge[27+22*row];
+    const int y0=(top+bottom-side)/2;
+    const unsigned focus=solo & (0u-solo);
+    for(int t=0;t<4;t++){
+        const int x0=((2560+157*t)*cl_rows+1600)/3200;
+        int mute=!focus && !(mask&(1u<<t));
+        int dim=focus && focus!=(1u<<t);
+        const uint8_t *a=digits+t*side*side;
+        for(int y=0;y<side && y0+y<cl_cols;y++)for(int x=0;x<side;x++){
+            unsigned alpha=a[y*side+x];
+            uint8_t rgb[4]={0,0,0,255};
+            if(mute){
+                if(!x||!y||x==side-1||y==side-1)alpha=150;
+                rgb[0]=rgb[1]=rgb[2]=alpha;
+            }else{
+                unsigned ink=255-alpha;
+                rgb[1]=dim?66+39*ink/255:237*ink/255;
+                rgb[2]=dim?43+39*ink/255:149*ink/255;
+            }
+            cl_fb[(cl_rows-1-x0-x)*256+y0+y]=cl_565(rgb);
+        }
+    }
+}
 static void lib_draw(void *r)
 {
     char s[40], *p;
@@ -478,7 +506,7 @@ static void lib_draw(void *r)
     const int ex=cl_xedge[14],ey=cl_yedge[9];
     for(int yy=0;yy<eh&&ey+yy<cl_cols;yy++)for(int xx=0;xx<ew&&ex+xx<cl_rows;xx++)
         cl_fb[(cl_rows-1-ex-xx)*256+ey+yy]=ear[yy*ew+xx];
-    static const char *const names[6]={"clips","loops","recording","files","sampler","drum"};
+    static const char *const names[6]={"clips","loop","recording","files","sampler","drum"};
     const int src=blue_cursor;
     int row=lp_row(src);
     cl_rect(r,50,8+22*row,108,19,cl_dimblue);
@@ -486,19 +514,6 @@ static void lib_draw(void *r)
     cl_rect(r,162,9,1,132,cl_blue);
 
     if(src!=lib_source)return;
-    if(src==SRC_LOOPS && n && lib.page==LP_LIST){
-        for(int t=0;t<4;t++){
-            int y=52+22*t,on=!!(lp.mask&(1<<t));
-            char digit[2]={'1'+t,0};
-            cl_rect(r,14,y,22,17,on?cl_green:c_grey);
-            if(!on)cl_rect(r,15,y+1,20,15,cl_black);
-            cl_native(r,47+t+4*on,25,y+3,11,3,digit,on?cl_black:c_white,on?cl_green:cl_black,12);
-            if((solo & (0u-solo))==(1u<<t)){
-                cl_rect(r,9,y,2,17,c_white);
-                cl_rect(r,39,y,2,17,c_white);
-            }
-        }
-    }
     if(lib.job==LJ_SNAP){
         int pct=snap_pct;
         cl_native(r,46,172,56,13,0,rs_writing?"restoring":snap_check?"checking":"saving",cl_green,cl_black,130);
@@ -508,20 +523,26 @@ static void lib_draw(void *r)
     }
     if(!n){cl_native(r,40,172,12,13,0,src?"empty":"no clips",c_grey,cl_black,110);return;}
     // Adapt the sbrowse.c scroll indicator to six rows.
-    if(n>6){
+    if(n>6 && src!=SRC_LOOPS){
         int y0=8+129*first/n, y1=8+129*(first+6)/n;
         cl_rect(r,311,8,1,129,c_grey);
         cl_rect(r,310,y0,2,y1-y0,c_green);
     }
     for(int k=0;k<6&&first+k<n;k++){
         int i=first+k;const uint8_t*bg=i==sel?cl_sel:cl_black;
-        if(i==sel)cl_rect(r,167,8+22*k,138,19,cl_sel);
+        int keys=src==SRC_LOOPS && i==sel && lib.page==LP_LIST;
+        if(i==sel)cl_rect(r,167,8+22*k,keys?152:138,19,cl_sel);
         char nm[LIB_NAME+1];int j=0;
         int ren=lib.page==LP_RENAME&&i==sel;
         const char*name=ren?lib_edit_name:lib.e[i].name;
         int offset=ren&&lib_ren_cursor>=10?lib_ren_cursor-9:0;
-        for(;j<(ren?10:lib_show_size==2?10:lib_show_size==1?11:14)&&name[j+offset];j++)nm[j]=label_char(name[j+offset]);nm[j]=0;
+        for(;j<(keys?10:ren?10:lib_show_size==2?10:lib_show_size==1?11:14)&&name[j+offset];j++)nm[j]=label_char(name[j+offset]);nm[j]=0;
         cl_native(r,6+k,172,12+22*k,13,0,nm,cl_green,bg,ren||!lib_show_size?130:87);
+        if(keys){
+            /* Native text ignores maxw. Reserve the strip even for wide names. */
+            cl_rect(r,255,8+22*k,64,19,cl_sel);
+            lp_keys_draw(k,lp.mask,solo);
+        }
         if(ren){
             int c=lib_ren_cursor-offset;
             cl_rect(r,172+c*7,25+22*k,6,1,c_white);
@@ -535,8 +556,14 @@ static void lib_draw(void *r)
                 else{p=put_u(s,kb,1);}
                 lib_cat(p,kb>=1000?"MB":"KB");
             }else{uint32_t sec=(uint32_t)lib.e[i].len/44100;p=put_u(s,sec/60,1);*p++=':';put_u(p,sec%60,2);}
-            cl_text(r,301,12+22*k,s,2,1,46,info,bg);
+            if(keys)cl_text(r,316,143,s,2,1,46,info,cl_black);
+            else cl_text(r,301,12+22*k,s,2,1,46,info,bg);
         }
+    }
+    if(src==SRC_LOOPS && n>6){
+        int y0=8+129*first/n,y1=8+129*(first+6)/n;
+        cl_rect(r,318,8,1,129,c_grey);
+        cl_rect(r,318,y0,2,y1-y0,c_green);
     }
 
 }

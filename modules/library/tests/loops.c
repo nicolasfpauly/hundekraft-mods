@@ -225,6 +225,19 @@ int main(void){
     host_cycles=0xffffff00u;assert(k(6+t,1,0));host_cycles+=LP_SOLO_DELAY-1;step();
     assert(lp_audible()==5);host_cycles++;step();
     assert(lp_audible()==(1<<t)&&lp.mask==5);
+    for(int panel=0;panel<3;panel++){
+        cl_host_rows=(int[]){320,376,400}[panel];cl_host_cols=cl_host_rows/2;
+        int side=(int[]){14,17,18}[panel];
+        lib_draw(NULL);
+        for(int a=0;a<4;a++){
+            int x=((2560+157*a)*cl_host_rows+1600)/3200;
+            int y=(cl_yedge[8]+cl_yedge[27]-side)/2;
+            uint16_t *px=cl_host_frame+(cl_host_rows-1-x)*256+y;
+            assert((px[0]==cl_565(cl_green))==(a==t));
+            assert(px[-1]==cl_565(cl_sel)&&px[side]==cl_565(cl_sel));
+            assert(px[256]==cl_565(cl_sel)&&px[-256*side]==cl_565(cl_sel));
+        }
+    }
     int p=lo+lib.pv_pos;preview(l,r);assert(l[0]==tracks[t][p]/4);
     assert(k(6+t,0,0));step();assert(lp_audible()==5&&lp.mask==5);
  }
