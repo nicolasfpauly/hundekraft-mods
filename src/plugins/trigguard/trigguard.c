@@ -1,30 +1,6 @@
-/* "trigguard": the trigger guard, a bounce guard for the keyboard's 24 note keys (plan: OP1-Emulator
- * docs/trigger-guard-preset-tools-plan-2026-11-09.md, section 1). A worn key switch bounces: one press arrives as
- * press, release, press within a few ms, and the OP-1 plays, records and sends the note twice. Our own design (kennel
- * branch keyguard, 2026-11-09, then core code; a feature plugin since 2026-11-14).
- *
- * Where: the core's key filter (op1_keyfilter.h): dispatcher.c's key_event_hook calls tg_key first with every key
- * event, before every consumer (menu, the core's pages, the features, synth, drums, sequencers, USB MIDI out, CC
- * feedback, key holds); what passes goes on through `deliver`. Only the note keys (R246 key_is_note_key 0x019C316C:
- * 0x0D-0x0F, 0x16-0x20, 0x27-0x2A, 0x30-0x35) are guarded; jacks (0x38+), encoders, Shift, transport and mode keys
- * pass untouched, and so does every event kennel pushed itself (marked: MIDI keys, the CC map, op1_stock_seq_key).
- *
- * Rule, window W ms (setting "ms", default 50, 10..300):
- *   HOLD RELEASE on (default): a note key's release is held back for W. A press of the same key inside W drops both
- *   (the note just continues); with no press the held release is delivered when W has passed. A second press with
- *   no release between (a stuck-scan glitch) is dropped.
- *   HOLD RELEASE off: releases pass at once (no latency); a press within W of the key's last release is dropped,
- *   and so is the release that follows it.
- *   WINDOWS ALL: one window shared by all note keys as well: a press of another key within W of the last release of
- *   any note key (when it physically came, held or not) is dropped, and so is that key's release; a held release of
- *   the first key is still delivered when due. Same-key bounces work as in PER NOTE.
- *   TRIG. GUARD off: everything passes (a release whose press was dropped is still dropped; held releases go out).
- * Delivery of a held release: on the KeyHandler thread, in time order, before the event being handled (so a press
- * at W + 1 ms gets the release first), through `deliver` like any key. When no key follows, the main loop
- * (OP1_EV_SERVICE) pushes a private wake event (code 0x3F, pressed TG_TOKEN) into R246's queue (op1_key_push), and the
- * guard delivers the due releases when it arrives. All guard state lives on the KeyHandler thread; the main loop only
- * reads the earliest due time and the settings.
- * Time: CYCLES2:CYCLES (400 MHz), 64 bits (CYCLES alone wraps every 10.7 s).
+/* Trigger Guard 2. KeyHandler owns the filter and the raw key history.
+ * Table settings and custom bit masks are saved from the main loop.
+ * Based on Hundekraft trigger guard, GPL-3.0-or-later with OP-1 firmware permission.
  * Copyright (C) 2026 Hundekraft. GPL-3.0-or-later with the OP-1 firmware permission (see LICENSE and NOTICE). */
 #pragma GCC optimize("no-tree-loop-distribute-patterns")          /* the firmware has no memcpy / memset */
 #include "../../op1_feature.h"
@@ -60,123 +36,176 @@ static const uint8_t note_idx[0x40] = {
     [0x1F] = 13, [0x20] = 14,
     [0x27] = 15, [0x28] = 16, [0x29] = 17, [0x2A] = 18,
     [0x30] = 19, [0x31] = 20, [0x32] = 21, [0x33] = 22, [0x34] = 23, [0x35] = 24 };
-static uint8_t key_code[24];                                     /* index -> code */
-
-/* settings (written on the main loop, read on the KeyHandler) */
-static volatile uint8_t tg_on = 1, tg_rel = 1, tg_all;
-static volatile uint16_t tg_ms = TG_MS_DEFAULT;
-
-/* per note key (KeyHandler thread) */
-static uint8_t down[24];                                         /* consumers saw the press and not yet its release */
-static uint8_t held[24];                                         /* a release is held back until due[] */
-static uint8_t swallow[24];                                      /* drop the next release (its press was dropped) */
-static uint64_t due[24], last_up[24];                            /* last_up: the last release consumers saw */
-static uint64_t any_up;                                          /* WINDOWS ALL: when the last note-key release came */
-static uint8_t any_up_set;
-
-/* for the main loop */
-static volatile uint8_t tg_pending;                              /* a held release waits */
-static volatile uint32_t tg_due32;                               /* the earliest due time, low 32 bits of the clock */
-static volatile uint8_t tg_token;                                /* a wake event is in the queue */
-volatile uint32_t tg_dropped;                                    /* events dropped since boot (debugger, tests) */
-
-static uint64_t window(void) { return (uint64_t)tg_ms * CYC_MS; }
-
-static void publish(void)                                        /* the earliest held release for the main loop */
-{
-    int any = 0;
-    uint64_t m = 0;
-    for (int i = 0; i < 24; i++) if (held[i] && (!any || due[i] < m)) { m = due[i]; any = 1; }
-    tg_due32 = (uint32_t)m;
-    tg_pending = (uint8_t)any;
+#include "../../op1_feature_tape.h"
+enum { NOTES, ALL_KEYS, CUSTOM };
+enum { CLOSED, MAP, TEST };
+enum { SHIFT=38, BLUE=59, NKEYS=58 };
+/* Physical scan codes in panel order. The final 24 entries run F3 to E5. */
+static const uint8_t codes[NKEYS]={
+    0,1,59,60,61,62,43,44,
+    2,3,4,5,6,7,8,9,45,46,47,16,17,18,19,20,21,
+    10,11,12,33,34,35,36,37,38,
+    39,13,40,14,41,15,42,28,32,29,22,30,31,23,48,24,49,25,50,51,26,52,27,53
+};
+static int physical(int c){return (unsigned)c<54 || (unsigned)(c-BLUE)<4;}
+static volatile uint8_t enabled,bridge,shared,scope;
+static volatile unsigned note_ms,button_ms;
+static volatile uint32_t mask[2],revision;
+static uint32_t stored;
+static int selected(int c){return (mask[c>>5]>>(c&31))&1u;}
+static int protect(int c){
+    return enabled && (scope==CUSTOM ? selected(c) : scope==ALL_KEYS || note_idx[c]);
 }
-
-/* due held releases (all of them when the guard or the release hold is off), in time order */
-static void flush(uint64_t t, op1_key_deliver deliver)
-{
-    if (!tg_pending) return;
-    const int all = !tg_on || !tg_rel;
-    for (;;) {
-        int k = -1;
-        for (int i = 0; i < 24; i++) if (held[i] && (all || due[i] <= t) && (k < 0 || due[i] < due[k])) k = i;
-        if (k < 0) break;
-        held[k] = 0; down[k] = 0; last_up[k] = t;
-        deliver(key_code[k], 0);
-    }
-    publish();
+static uint32_t span(int c){return (note_idx[c]?note_ms:button_ms)*CYC_MS;}
+typedef struct {uint64_t due,up; uint8_t down,swallow,held,has_up,raw,owned;} key_state;
+static key_state keys[64];
+static uint64_t any_up;
+static int any_valid;
+static volatile int pending,token;
+static volatile uint32_t earliest;
+volatile uint32_t tg_dropped;
+static volatile int page, cursor=14;
+static int turns[4];
+static uint64_t prev[64],map_press[64];
+static uint8_t seen[64],map_seen[64];
+typedef struct {int code,press,ms;} raw_event;
+static volatile raw_event history[4];
+static volatile unsigned total;
+static int index_for(int c){for(int i=0;i<NKEYS;i++)if(codes[i]==c)return i;return 0;}
+static void schedule(void){
+    uint64_t first=0;
+    for(int c=0;c<64;c++)if(keys[c].held && (!first||keys[c].due<first))first=keys[c].due;
+    earliest=(uint32_t)first;pending=first!=0;
 }
-
-/* the key filter (KeyHandler): every key event */
-static void tg_key(int code, int pressed, int marked, op1_key_deliver deliver)
-{
-    if (!key_code[0]) for (int c = 0; c < 0x40; c++) if (note_idx[c]) key_code[note_idx[c] - 1] = (uint8_t)c;
-    if (code == TG_TOKEN_CODE && pressed == TG_TOKEN) {          /* our own wake event: never passed on */
-        tg_token = 0;
-        flush(now(), deliver);
-        return;
+/* Before a different physical press, finish released buttons (not notes).
+   A recent Shift or T key must not modify the next key by accident. */
+static void flush(uint64_t t,int next,op1_key_deliver send){
+    if(!pending)return;
+    int changed=0;
+    for(;;){
+        int n=-1;
+        for(int c=0;c<64;c++)if(keys[c].held &&
+            (keys[c].due<=t || !bridge || !protect(c) || (next>=0&&next!=c&&!note_idx[c])) &&
+            (n<0||keys[c].due<keys[n].due))n=c;
+        if(n<0)break;
+        keys[n].held=keys[n].down=0;
+        send(n,0);changed=1;
     }
-    const uint64_t t = now();
-    flush(t, deliver);                                           /* releases that came due go first */
-    tg_token = 0;                                                /* a wake event lost to a queue reset never blocks the next */
-    const int i = code >= 0 && code < 0x40 ? note_idx[code] - 1 : -1;
-    if (marked || i < 0) { deliver(code, pressed); return; }
-    pressed = pressed != 0;
-    if (!pressed && swallow[i]) { swallow[i] = 0; tg_dropped++; return; }
-    if (!tg_on) {
-        down[i] = (uint8_t)pressed;
-        if (!pressed) last_up[i] = t;
-        deliver(code, pressed);
-        return;
-    }
-    if (pressed) {
-        if (held[i]) { held[i] = 0; publish(); tg_dropped += 2; return; }      /* bounce: the note continues */
-        if (down[i]) { tg_dropped++; return; }                                  /* a second press, no release */
-        if (!tg_rel && last_up[i] && t - last_up[i] < window()) {               /* bounce, releases not held */
-            swallow[i] = 1; tg_dropped++; return;
+    if(changed)schedule();
+}
+static void change(int c,int set){
+    uint32_t b=1u<<(c&31),old=mask[c>>5],v=set?old|b:old&~b;
+    if(old!=v){mask[c>>5]=v;revision++;}
+}
+static void panel(int p){
+    for(int i=0;i<4;i++)turns[i]=0;
+    for(int i=0;i<64;i++)seen[i]=map_seen[i]=0;
+    total=0;page=p;op1_screen_redraw();
+}
+static int panel_key(int c,int press,uint64_t t){
+    key_state *k=keys+c;
+    int was=k->raw;k->raw=press;
+    if(page==MAP&&!press){map_seen[c]=1;map_press[c]=t;}
+    if(k->owned==2){if(!press)k->owned=0;return 1;}
+    if(!page && k->owned){if(!press)k->owned=0;return 1;}
+    if(!page)return 0;
+    /* Shift and other pre-existing downs still need their original releases. */
+    if(!k->owned && (was||!press) && k->down)return 0;
+    k->owned=press;
+    cursor=index_for(c);
+    if(page==MAP){
+        if(press&&!was&&(!map_seen[c]||t-map_press[c]>=120*CYC_MS)){
+            map_seen[c]=1;map_press[c]=t;change(c,!selected(c));
         }
-        if (tg_all && any_up_set && t - any_up < window()) {                    /* ALL: inside the shared window */
-            swallow[i] = 1; tg_dropped++; return;
-        }
-        down[i] = 1;
-        deliver(code, 1);
-        return;
+    }else{
+        unsigned pos=total%4;
+        history[pos].code=c;history[pos].press=press;
+        uint64_t dt=t-prev[c];
+        history[pos].ms=!seen[c]?-1:dt>=10000ULL*CYC_MS?10000:(int)((uint32_t)dt/CYC_MS);
+        prev[c]=t;seen[c]=1;total++;
     }
-    if (held[i]) { tg_dropped++; return; }                       /* a second release */
-    any_up = t; any_up_set = 1;                                  /* a real release: the shared window starts */
-    if (down[i] && tg_rel) { held[i] = 1; due[i] = t + window(); publish(); return; }
-    down[i] = 0; last_up[i] = t;                                 /* not held (or its press came before we knew): pass */
-    deliver(code, 0);
+    op1_screen_redraw();return 1;
 }
-
-/* main loop: wake the KeyHandler when a held release is due (at once when the guard or the hold went off) */
-static void tg_service(void)
-{
-    if (!tg_pending || tg_token) return;
-    if (tg_on && tg_rel && (int32_t)((uint32_t)now() - tg_due32) < 0) return;
-    tg_token = 1;
-    if (!op1_key_push(TG_TOKEN_CODE, TG_TOKEN)) tg_token = 0;   /* queue full: the next pass tries again */
+static int tg_input(const op1_input *in){
+    /* Shift + blue is free on HK's settings page (clock mode). */
+    if(!page && in->mode==0x0c && in->type==OP1_IN_KEY && in->code==BLUE &&
+       in->pressed && in->shift && keys[SHIFT].raw && keys[BLUE].raw &&
+       op1_tape_transport()==OP1_TAPE_STOPPED){
+        keys[BLUE].down=0;keys[BLUE].owned=2;
+        panel(MAP);
+        return 1;
+    }
+    if(!page||in->type!=OP1_IN_KNOB||in->code>3)return 0;
+    int i=in->code,d=in->delta;
+    if((turns[i]<0&&d>0)||(turns[i]>0&&d<0))turns[i]=0;
+    turns[i]+=d;
+    int steps=turns[i]/1024;
+    if(!steps)return 1;
+    turns[i]-=steps*1024;
+    if(i==3)panel(CLOSED);
+    else if(i==2)panel(steps>0?TEST:MAP);
+    else if(i==0)cursor=(cursor+steps+NKEYS)%NKEYS;
+    else if(page==MAP)change(codes[cursor],steps>0);
+    op1_screen_redraw();return 1;
 }
-
-static void tg_read_settings(void)
-{
-    tg_on = op1_setting_value("trigguard", "on") != 0;
-    const int32_t ms = op1_setting_value("trigguard", "ms");
-    tg_ms = (uint16_t)(ms < TG_MS_MIN ? TG_MS_MIN : ms > TG_MS_MAX ? TG_MS_MAX : ms);
-    tg_all = op1_setting_value("trigguard", "windows") == 1;
-    tg_rel = op1_setting_value("trigguard", "release") != 0;
+static void tg_key(int c,int press,int marked,op1_key_deliver send){
+    uint64_t t=now();
+    if(c==TG_TOKEN_CODE&&press==TG_TOKEN){token=0;flush(t,-1,send);return;}
+    int real=!marked&&physical(c)&&(press==0||press==1);
+    flush(t,real&&press?c:-1,send);
+    token=0;
+    if(!real){send(c,press);return;}
+    key_state *k=keys+c;
+    if(panel_key(c,press,t))return;
+    if(k->swallow){if(!press)k->swallow=0;tg_dropped++;return;}
+    if(!protect(c)){k->down=press;k->has_up=0;send(c,press);return;}
+    if(press){
+        if(k->held){k->held=0;schedule();tg_dropped+=2;return;}
+        if(k->down){tg_dropped++;return;}
+        if((!bridge&&k->has_up&&t-k->up<span(c)) ||
+           (note_idx[c]&&shared&&any_valid&&t-any_up<span(c))){
+            k->swallow=1;tg_dropped++;return;
+        }
+        k->down=1;send(c,1);return;
+    }
+    if(k->held||!k->down){tg_dropped++;return;}
+    k->up=t;k->has_up=1;
+    if(note_idx[c]){any_up=t;any_valid=1;}
+    if(bridge){k->held=1;k->due=t+span(c);schedule();return;}
+    k->down=0;send(c,0);
 }
-
-static void tg_event(int id, int32_t arg)
-{
+static void read_settings(void){
+    int ms=op1_setting_value("trigguard","ms"),b=op1_setting_value("trigguard","buttons");
+    int s=op1_setting_value("trigguard","scope");
+    note_ms=ms<10?10:ms>300?300:ms;
+    button_ms=b<5?5:b>100?100:b;
+    shared=op1_setting_value("trigguard","windows")==1;
+    bridge=op1_setting_value("trigguard","release")!=0;
+    enabled=op1_setting_value("trigguard","on")!=0;
+    scope=(unsigned)s<=CUSTOM?s:NOTES;
+}
+static const char *const ids[]={"guard.lo","guard.hi"};
+static void tg_event(int id,int32_t arg){
     (void)arg;
-    if (id == OP1_EV_BOOT_DONE) {
-        tg_read_settings();
-        op1_key_filter.fn = tg_key;
-    } else if (id == OP1_EV_SETTING)
-        tg_read_settings();
-    else if (id == OP1_EV_SERVICE)
-        tg_service();
+    if(id==OP1_EV_BOOT_DONE){
+        uint32_t def[2]={0,0};
+        for(int i=0;i<64;i++)if(note_idx[i]||i==8||i==12)def[i>>5]|=1u<<(i&31);
+        for(int i=0;i<2;i++)mask[i]=op1_setting_get("trigguard",ids[i],(int32_t)def[i]);
+        read_settings();op1_key_filter.fn=tg_key;
+    }else if(id==OP1_EV_SETTING)read_settings();
+    else if(id==OP1_EV_DISK||(id==OP1_EV_MODE&&arg!=0x0c)|| (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
+        if(page)panel(CLOSED);
+    }else if(id==OP1_EV_SERVICE){
+        if(pending&&!token&&(!enabled||!bridge||(int32_t)((uint32_t)now()-earliest)>=0)){
+            token=1;if(!op1_key_push(TG_TOKEN_CODE,TG_TOKEN))token=0;
+        }
+        if(revision!=stored){
+            uint32_t v=revision;
+            for(int i=0;i<2;i++)op1_setting_set_later("trigguard",ids[i],(int32_t)mask[i]);
+            stored=v;
+        }
+    }
 }
-
-const op1_feature_t FEATURE_trigguard = { .api = OP1_FEATURE_API, .priority = 1000, .name = "trigguard",
-                                          .event = tg_event };
+#include "panel.h"
+const op1_feature_t FEATURE_trigguard={.api=OP1_FEATURE_API,.priority=1000,.name="trigguard",
+    .event=tg_event,.input=tg_input,.overlay=tg_draw};

@@ -1,22 +1,102 @@
 {
   "name": "trigguard",
-  "kind": "feature", "cold": true,
+  "kind": "feature",
+  "cold": true,
   "symbol": "FEATURE_trigguard",
-  "sources": ["trigguard.c"],
+  "sources": [
+    "trigguard.c"
+  ],
   "loadable": true,
   "author": "Hundekraft",
-  "version": "1",
+  "version": "2.0.0",
   "claims": [],
   "settings_title": "TRIGGER GUARD",
   "settings": [
-    { "id": "on", "label": "TRIG GUARD", "type": "onoff", "default": 1,
-      "help": "Stops a worn key from playing its note twice. It only watches the 24 note keys." },
-    { "id": "ms", "hint": "For worn keys that play twice. Turn it up until the double notes are gone, and no further.", "group": "NOTES", "slot": 0, "off": "on", "label": "TRIG GUARD", "type": "number", "min": 10, "max": 300, "step": 10, "default": 50,
-      "help": "OFF lets every press through. Otherwise, a key pressed again this many ms after letting go counts as a bounce." },
-    { "id": "windows", "hint": "PER NOTE is best for fast playing. ALL is stricter and can eat a quick note on another key.", "group": "NOTES", "slot": 1, "needs": "on", "label": "WINDOWS", "type": "choice", "default": 0,
-      "choices": [ {"label": "PER NOTE"}, {"label": "ALL"} ],
-      "help": "PER NOTE is best for fast playing. ALL is stricter and can eat a quick note on another key." },
-    { "id": "release", "hint": "Turn this on if a worn key cuts your notes short.", "group": "NOTES", "slot": 2, "needs": "on", "label": "HOLD RELEASE", "type": "onoff", "default": 1,
-      "help": "Holds each release back for the window, so a bounce can't cut the note short. Off lets go at once." }
+    {
+      "id": "on",
+      "label": "TRIG GUARD",
+      "type": "onoff",
+      "default": 1,
+      "help": "Enable the note and button filters."
+    },
+    {
+      "id": "ms",
+      "hint": "Reject repeated notes within this time. OFF bypasses both guards.",
+      "group": "KEYS",
+      "slot": 4,
+      "off": "on",
+      "label": "NOTE GUARD",
+      "type": "number",
+      "min": 10,
+      "max": 300,
+      "step": 10,
+      "default": 50,
+      "help": "OFF lets every press through. Otherwise, a key pressed again this many ms after letting go counts as a bounce."
+    },
+    {
+      "id": "windows",
+      "hint": "PER NOTE is best for fast playing. ALL is stricter and can eat a quick note on another key.",
+      "group": "KEYS",
+      "slot": 7,
+      "needs": "on",
+      "label": "NOTE WINDOWS",
+      "type": "choice",
+      "default": 0,
+      "choices": [
+        {
+          "label": "PER NOTE"
+        },
+        {
+          "label": "ALL"
+        }
+      ],
+      "help": "PER NOTE is best for fast playing. ALL is stricter and can eat a quick note on another key."
+    },
+    {
+      "id": "release",
+      "hint": "Bridge short gaps during a hold. Real releases may be delayed by the guard time.",
+      "group": "KEYS",
+      "slot": 6,
+      "needs": "on",
+      "label": "HOLD RELEASE",
+      "type": "onoff",
+      "default": 1,
+      "help": "Delay the release of each protected key to join short gaps."
+    },
+    {
+      "id": "buttons",
+      "label": "BUTTON GUARD",
+      "type": "number",
+      "min": 5,
+      "max": 100,
+      "step": 5,
+      "default": 30,
+      "group": "KEYS",
+      "slot": 5,
+      "needs": "on",
+      "hint": "Filter each selected button separately. Start at 30 ms. Use the smallest reliable value.",
+      "help": "Time in ms for each protected button."
+    },
+    {
+      "id": "scope",
+      "label": "PROTECTED KEYS",
+      "type": "choice",
+      "default": 2,
+      "choices": [
+        {
+          "label": "NOTES"
+        },
+        {
+          "label": "ALL"
+        },
+        {
+          "label": "CUSTOM"
+        }
+      ],
+      "group": "KEYS",
+      "slot": 8,
+      "hint": "Stop tape. In Settings hold SHIFT and press blue for the custom map. Turn white for raw events. Turn orange to exit.",
+      "help": "Notes, all physical keys, or your custom set. In Settings hold SHIFT and click blue to edit."
+    }
   ]
 }

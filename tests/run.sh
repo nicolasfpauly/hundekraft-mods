@@ -22,3 +22,4 @@ for p in 2 3; do
   "${CC:-clang}" -O1 -DPRESET="$p" -DOP1_HOST -Wno-macro-redefined -I"$t/synth_sdk" -I"$t/synth_sdk/kennel" "$t/fx.c" "$t/synth_sdk/kennel/kn_fat.c" -lsqlite3 -o "$t/fx"
   "$t/fx"
 done
+sh tests/guard.sh

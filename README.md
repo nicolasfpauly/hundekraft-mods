@@ -67,9 +67,22 @@ This design capture shows the intended Notes layout. The firmware controls the g
 
 ## Trigger Guard
 
-If a worn key plays twice, start with Per Note and increase the time window only until the double triggers disappear. All also filters rapid presses on neighbouring keys. Hold Release helps with intermittent key releases.
+[Trigger Guard 2.0.0](dist/trigguard.knl) targets standard HK 3.4 beta 27. Replace the existing trigguard.knl and restart. Only one feature can own the key filter.
 
-The Trigger Guard binary is unchanged from the HK beta 25 reference. Scale matches the NFP 4.9.0 build.
+In **Settings → Keys → Protected Keys**, choose Notes for the 24 musical keys, All for all 58 switches including encoder clicks, or Custom for a saved selection. A fresh Custom setup includes the 24 notes, T3 and Scissors. Encoder rotation and software-injected events bypass the filter.
+
+- Start with Note Guard at 50 ms and Button Guard at 30 ms. Note Guard OFF disables both. Existing settings can carry over.
+- Hold Release joins brief gaps in a hold by delaying release. Reduce the window if fast taps merge. With Hold Release off, releases pass immediately and the filter rejects rapid repeats.
+- Note Windows → All shares one window across notes. Keep Per Note for fast passages. Each button always has its own window.
+
+Stop the tape and hold **Shift + click blue** in Settings. Press a key to toggle it or turn blue to select a key and green to switch protection off or on. Dots mark selected keys. The map only applies in Custom.
+
+Turn white clockwise for raw diagnostics. Press T3 or Scissors and look for short gaps between release and press. The last four events appear newest first. Turn white back to edit or turn orange to exit. Software cannot recover a press that never reaches the key filter.
+
+![Custom map](images/trigguard-map.png)
+![Diagnostic example](images/trigguard-test.png)
+
+These are simulator renders. Host tests cover all 58 switches and three display sizes. Hardware verification is pending.
 
 ## Capture 0.2.0 · experimental
 

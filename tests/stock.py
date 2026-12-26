@@ -7,9 +7,12 @@ sys.path.insert(0,str(kennel/'tools/kennel'))
 import reloc
 api=int(re.search(r'^#define\s+OP1_PLUGIN_API\s+(\d+)',(sdk/'op1_plugin.h').read_text(),re.M)[1])
 exports=set(re.findall(r'\{\s*"(_\w+)"',(sdk/'kennel/kn_exports.c').read_text()))
-for name in ('gestures','browser','fxpresets','library','clipeditor'):
+for name in ('gestures','browser','fxpresets','library','clipeditor','trigguard'):
     data=Path('dist',name+'.knl').read_bytes()
     obj=reloc.parse(data,api)
+    if name=='trigguard':
+        rows=reloc.settings_decode(obj['ext'][reloc.EXT_SETTINGS])['rows']
+        assert {r['id']:r['default'] for r in rows}==dict(on=1,ms=50,buttons=30,release=1,windows=0,scope=2)
     if name=='browser':
         table=reloc.settings_decode(obj['ext'][reloc.EXT_SETTINGS])
         row,lib=table['rows']
