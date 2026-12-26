@@ -51,7 +51,7 @@ Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware pat
 | [Clip Editor](modules/clipeditor) | 0.1.6 | [clipeditor.knl](dist/clipeditor.knl) |
 | [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
 
-For NFP 4.9.0 only, use the [alternate Clip Editor](dist/nfp/clipeditor.knl). Install only one variant. The independent [Transfer project](https://github.com/nicolasfpauly/transfer) still requires its firmware patch. Synths stay in their own repositories.
+For NFP 4.9.0 only, use the [alternate Clip Editor](dist/nfp/clipeditor.knl). Install only one variant. The independent [Transfer project](https://github.com/nicolasfpauly/transfer.knl) still requires its firmware patch. Synths stay in their own repositories.
 
 Run `sh build.sh keyvel`, `expression`, `library`, `clipeditor`, `clipeditor-nfp` or `devices` with the SDK and toolchain below. Each module uses an isolated SDK copy to prevent its private headers from overriding another build. Verify published files with `shasum -a 256 -c SHA256SUMS` before rebuilding.
 
