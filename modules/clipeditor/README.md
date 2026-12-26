@@ -1,6 +1,6 @@
 # Clip Editor
 
-OP-1 original · Hundekraft 3.4 beta 27 · 0.1.7
+OP-1 original · Hundekraft 3.4 beta 27 · 0.1.8
 
 Open a clip under the tape head with **Lift + scissors**. With a compatible [Library](https://github.com/nicolasfpauly/library) installed, you can also press the scissors on a file. Press PLAY to listen and STOP to stop.
 
@@ -27,7 +27,7 @@ Turn green to slide the selection, white to change speed and orange to adjust le
 | White | Fade out |
 | Orange | End |
 
-Press **Shift + green** to save a clip. Edit the name on the waveform with blue and green, then press **Shift + green** to confirm or orange to cancel. Sampler naming uses the same controls. The scissors return you to the browser when you started in Library. Tape + scissors still opens the original TapeEdit tools.
+Press **Shift + green** to save a clip. Edit the name on the waveform with blue and green, press **green** to advance and **Shift + green** to confirm or orange to cancel. Sampler naming uses the same controls. Clip Editor reads the live Gestures profile when opening the editor and falls back to the bundled layout when unavailable. The scissors return you to the browser when you started in Library. Tape + scissors still opens the original TapeEdit tools.
 
 Both previews use the same example clip in the host renderer.
 

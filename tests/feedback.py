@@ -22,11 +22,12 @@ static gesture_api_v2 api={sizeof api,2,click,turn,gesture_apply};
 static const void *op1_link_get(const char*k,int v,unsigned n){
  assert(!strcmp(k,GESTURE_LINK)&&v==2&&n==sizeof api);return preset<0?0:&api;
 }
-enum {SRC_TAPES=4,SRC_LOOPS=5,LIB_NAME=14,LC_REN=1,LC_REN_COMMIT,LC_CLOSE,LC_REEL_INFO,LP_RENAME};
-static struct {int page,job,cmd,dropping;} lib;
+enum {SRC_TAPES=4,SRC_LOOPS=5,LIB_NAME=14,LC_REN=1,LC_REN_COMMIT,LC_CLOSE,LC_REEL_INFO,LC_DUP,LP_RENAME};
+static struct {int page,job,cmd,dropping,sel,n;struct {int len;} e[1];} lib;
 static int lib_source,blue_cursor,navigating,edit_request,lib_ren_cursor;
 static char lib_edit_name[15]="abc",lib_chars[]="abc";
 static void op1_screen_redraw(void){redraw++;}
+static void lib_pv_stop(void){}
 static void lib_open_req(int x){cmd=x;}
 static void op1_edit_owns_turns(int x){}
 static void rename_cancel(void){closing++;}
@@ -47,14 +48,18 @@ int main(void){
  {
   cmd=del=0;lib.page=0;
   int n=1;
-  assert(lib_input(n?60:61,1,0)&&cmd==LC_REN);
+  assert(lib_input(n?60:61,1,1)&&cmd==LC_REN);
   assert(lib_input(n?62:61,1,!n)&&del==(n?62:61));
   lib.page=LP_RENAME;
   if(n){lib_ren_cursor=2;lib_input(60,1,0);assert(!strcmp(lib_edit_name,"abcc"));}
   lib_input(n?60:62,1,n);assert(cmd==LC_REN_COMMIT);
  }
  preset=1;lib.page=cmd=0;
- assert(!lib_input(60,1,1)&&!cmd);
+ assert(!lib_input(60,1,0)&&!cmd);
+ lib.n=1;lib.e[0].len=4;
+ assert(lib_input(61,1,1)&&cmd==LC_DUP);cmd=0;
+ assert(lib_input(60,1,1)&&cmd==LC_REN);cmd=0;
+ eligible=0;assert(lib_input(60,1,1)&&!cmd);eligible=1;
  lib_source=blue_cursor=SRC_TAPES;
  assert(!lib_input(60,1,0)&&!cmd);
  assert(lib_input(62,1,1)&&cmd==LC_REN);

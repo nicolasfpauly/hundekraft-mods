@@ -1,4 +1,4 @@
-/* Library 0.5.5, OP-1 R246 / HK beta 27. GPL-3.0-or-later with OP-1 permission.
+/* Library 0.5.6, OP-1 R246 / HK beta 27. GPL-3.0-or-later with OP-1 permission.
  * Four planar lanes per block. Audio consumes only published RAM blocks.
  * All file and tape operations run in SERVICE. No native clipboard mutation. */
 #define LP_ROOT "/yaffs2/user/loops"

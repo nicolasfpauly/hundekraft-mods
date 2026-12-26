@@ -1,6 +1,6 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.5 · experimental
+OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.6 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse the files.
 
@@ -21,7 +21,7 @@ Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape*
 3. Tap **T1–T4** to toggle tracks. Hold a key for 300 ms during playback to solo that track until release. The selected loop shows four square track keys. Muted tracks use the same dimmed squares as the other tracks during solo. Only the held track stays bright during solo. Release to see the Lift selection again. Duration or size for the selected loop appears below the list. Press **Lift** to arm the selection and return to Tape.
 4. Locate an empty destination and press **Drop** with Tape stopped. The selected lanes return to their original track numbers. **Stop** on Tape cancels a pending selection. A successful Drop consumes it.
 
-Loops uses its own file-backed selection because the stock clipboard accepts a single track or all four. The normal clipboard is separate. A subsequent native Drop can paste its previous contents. With Gestures 0.3.0, press **green** to rename, **Shift + green** to confirm or **orange** to cancel. Hold orange for two seconds to delete it.
+Loops uses its own file-backed selection because the stock clipboard accepts a single track or all four. The normal clipboard is separate. A subsequent native Drop can paste its previous contents. With Gestures 0.4.0, press **Shift + green** to rename, **green** to advance and **Shift + green** to confirm or **orange** to cancel. Hold orange for two seconds to delete it.
 
 The internal folder `/yaffs2/user/loops` holds up to 64 numbered `.loop` files, subject to free space. Each stores four 44.1 kHz mono 16-bit lanes, silence, relative clip boundaries, BPM and a CRC. Files use about 353 kB per second plus a header. The preview plays at the original speed. Drop leaves the destination tempo and loop points unchanged. No time stretching.
 
@@ -29,11 +29,11 @@ A capture is refused if a boundary would create a clip shorter than the firmware
 
 ## From a sound to an edit
 
-Press green to enter a folder. Press the scissors to open the selected file in [Clip Editor](https://github.com/nicolasfpauly/clipeditor). Press the scissors again to return to your selection.
+Press green to enter a folder. Outside editing, press Shift + white to duplicate a clip or recording. Press the scissors to open the selected file in [Clip Editor](https://github.com/nicolasfpauly/clipeditor). Press the scissors again to return to your selection.
 
 Press blue to cycle names only → duration → file size → names only. This never changes playback.
 
-With Browser 0.6.5, **Settings → Browser → Library Audition** controls automatic playback independently of Synth Audition. The default is YES. NO makes scrolling silent. Play and Stop still work. Browser 0.6.3 and 0.6.4 use their shared Audition choice. Without Browser, Library keeps automatic playback.
+With Browser 0.6.6, **Settings → Browser → Library Audition** controls automatic playback independently of Synth Audition. The default is YES. NO makes scrolling silent. Play and Stop still work. Browser 0.6.3 and 0.6.4 use their shared Audition choice. Without Browser, Library keeps automatic playback.
 
 <br>
 
@@ -79,7 +79,7 @@ With audition enabled, green waits 60 ms for scrolling to settle before starting
 
 [library.knl](../../dist/library.knl)
 
-Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths.
+Install library.knl and gestures.knl 0.4.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths.
 
 The standalone build passed host simulations with mocked device services and a beta 27 import and relocation check. Hardware verification is outstanding.
 

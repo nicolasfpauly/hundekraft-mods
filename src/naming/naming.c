@@ -685,6 +685,8 @@ static void browser_fx_edit(int kind,int shift,int from_hold)
         else ip_confirm();
         return;
     }
+    const gesture_api_v2 *g=profile();
+    if(!from_hold && g && g->click(0,G_GREEN,shift)!=G_RENAME)return;
     op1_preset_ref r;
     int picked=op1_preset_pick(&r);
     if(picked<0 || r.kind!=kind){op1_toast("select a preset");return;}

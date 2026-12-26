@@ -11,8 +11,8 @@
  * Outside rename, only offer G_RENAME on a selected editable item.
  * G_NONE leaves browser navigation and folder entry to the caller. */
 static const enum gesture_action g_open[2][4] = {
-    /* plain */ { G_NONE, G_RENAME, G_NONE, G_DELETE },
-    /* shift */ { G_NONE, G_RENAME, G_NONE, G_NONE }
+    /* plain */ { G_NONE, G_NONE, G_NONE, G_DELETE },
+    /* shift */ { G_NONE, G_RENAME, G_DUPLICATE, G_NONE }
 };
 static const enum gesture_action g_press[2][4] = {
     /*                 blue    green       white        red */

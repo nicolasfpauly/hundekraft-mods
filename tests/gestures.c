@@ -6,7 +6,9 @@ int main(void) {
     int c=0;
 #define APPLY(a,k) gesture_apply(a,k,s,sizeof s,&c,"ABCDE")
     assert(gesture_click(0,G_GREEN,1)==G_RENAME);
-    assert(APPLY(gesture_click(0,G_GREEN,0),0) && c==3);
+    assert(gesture_click(0,G_GREEN,0)==G_NONE);
+    assert(gesture_click(0,G_WHITE,1)==G_DUPLICATE);
+    assert(APPLY(gesture_click(0,G_GREEN,1),0) && c==3);
     assert(APPLY(gesture_click(1,G_GREEN,0),0) && !strcmp(s,"ABCDD") && c==4);
     assert(APPLY(g_turn[G_GREEN],1) && !strcmp(s,"ABCDE"));
     assert(APPLY(G_NEXT,0) && c==4 && !strcmp(s,"ABCDE"));

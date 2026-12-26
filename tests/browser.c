@@ -67,11 +67,12 @@ static void scroll(int row){
 static void advance(unsigned ms){test_now+=PV_MS(ms);tick(1);}
 int main(void){
     register_profile(OP1_EV_REGISTER,0);
-    bank=2;factory=1;browser_fx.edit(2,0,0);assert(!ip_on);
-    factory=0;browser_fx.edit(3,0,0);assert(!ip_on);
+    bank=2;factory=1;browser_fx.edit(2,1,0);assert(!ip_on);
+    factory=0;browser_fx.edit(3,1,0);assert(!ip_on);
     browser_fx.edit(2,0,1);assert(ip_on);
     browser_fx.edit(2,0,0);assert(ip_on);
-    ip_stop();browser_fx.edit(2,0,0);assert(ip_on);
+    ip_stop();browser_fx.edit(2,0,0);assert(!ip_on);
+    browser_fx.edit(2,1,0);assert(ip_on);
     browser_fx.edit(2,1,0);assert(!ip_on);
     for(bank=0;bank<2;bank++){
         op1_input key={.type=OP1_IN_KEY,.code=0x2d,.mode=bank,.pressed=1};
@@ -92,8 +93,11 @@ int main(void){
     press(KEY_RED,1,0);tick(100);press(KEY_RED,0,0);tick(500);assert(deleted==0);
     press(KEY_RED,1,0);changed=1;tick(500);press(KEY_RED,0,0);assert(deleted==0);changed=0;
     press(KEY_RED,1,0);tick(500);press(KEY_RED,0,0);assert(deleted==1);
+    op1_input plain={.type=OP1_IN_KEY,.code=0x3c,.mode=MODE_BROWSER,.pressed=1};
+    assert(!nm_input(&plain)&&!ip_on);
+    plain.pressed=0;assert(!nm_input(&plain)&&!ip_on);
     for(int sh=0;sh<=1;sh++){
-        green(sh);assert(ip_on&&ip_cur==2);
+        green(1);assert(ip_on&&ip_cur==2);
         green(0);assert(ip_on&&!strcmp(ip_buf,"bass"));
         op1_input turn={.type=OP1_IN_KNOB,.code=3,.delta=-DETENT,.mode=MODE_BROWSER};
         assert(nm_input(&turn)&&!strcmp(ip_buf,"bas"));

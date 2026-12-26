@@ -1,7 +1,7 @@
 /* TAPEEDIT clip library: clips saved as /yaffs2/user/cliplib/<n>.raw (16-bit mono, n 1..LIB_MAX), their names in the
  * settings "tapeedit.clip.<n>", the clip loaded last in "tapeedit.cliplib.last". Inside the editor: S1 loads the clip
  * loaded last, S2 saves the selection (or the clip) under a name, S3 shows the list (blue picks, PLAY previews, T1 loads
- * into the clipboard, green renames, holding red deletes). op1r 81's clip library (pcppcp, tape/te_fw.c) on kennel's services:
+ * into the clipboard, Shift + green renames with Gestures 0.4, holding red deletes). op1r 81's clip library (pcppcp, tape/te_fw.c) on kennel's services:
  * op1_file_*, op1_setting_*_str, op1_clipboard_write / _slot, the preview through the second output hook.
  * Copyright (C) 2026 pcppcp (op1r-src); kennel side Copyright (C) 2026 Hundekraft. GPL-3.0-or-later with the OP-1
  * firmware permission (see LICENSE and NOTICE).
@@ -374,11 +374,18 @@ static int lib_input(int code, int pressed, int sh)
     }
     if(g){
         enum gesture_action a=g->click(0,code-0x3b,sh);
-        /* Green on tapes is snapshot/restore. Shift+green duplicates files. */
-        int reserved=code==0x3c&&(lib_source==SRC_TAPES||(sh&&lib_source!=SRC_LOOPS));
+        /* Profiles before 0.4 assigned both green presses to rename.
+           Keep their Shift+green duplicate shortcut outside loops. */
+        int modern=g->click(0,G_WHITE,1)==G_DUPLICATE;
+        int reserved=code==0x3c&&(lib_source==SRC_TAPES||(!modern&&sh&&lib_source!=SRC_LOOPS));
+        if(a==G_DUPLICATE && lib_source!=SRC_TAPES && lib_source!=SRC_LOOPS){
+            if(lib.sel<lib.n && lib.e[lib.sel].len>0){lib_pv_stop();lib_open_req(LC_DUP);}
+            return 1;
+        }
         if(!reserved&&(a==G_GRID||a==G_RENAME)&&item_pick()){
             lib_open_req(LC_REN);return 1;
         }
+        if(modern && sh && code==0x3c && lib_source!=SRC_TAPES)return 1;
         if(lib_source==SRC_TAPES && sh && code==0x3e){
             if(item_pick())lib_open_req(LC_REN);
             return 1;
