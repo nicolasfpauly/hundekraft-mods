@@ -2,7 +2,7 @@
  * settings "tapeedit.clip.<n>", the clip loaded last in "tapeedit.cliplib.last". Inside the editor: S1 loads the clip
  * loaded last, S2 saves the selection (or the clip) under a name, S3 shows the list (blue picks, PLAY previews, T1 loads
  * into the clipboard, green renames, holding red deletes). op1r 81's clip library (pcppcp, tape/te_fw.c) on kennel's services:
- * op1_file_*, op1_setting_*_str, op1_text_entry, op1_clipboard_write / _slot, the preview through the second output hook.
+ * op1_file_*, op1_setting_*_str, op1_clipboard_write / _slot, the preview through the second output hook.
  * Copyright (C) 2026 pcppcp (op1r-src); kennel side Copyright (C) 2026 Hundekraft. GPL-3.0-or-later with the OP-1
  * firmware permission (see LICENSE and NOTICE).
  * Included by tapeedit.c (and harness/tapelib_test.c). Threads: the key thread only sets `cmd` and the shown state; every
@@ -13,7 +13,7 @@
 #define LIB_DIR "/yaffs2/user/cliplib"
 #define LIB_FEATURE "tapeedit"
 enum { LC_NONE, LC_LIST, LC_SAVE, LC_LAST, LC_LOAD, LC_REN, LC_CLOSE, LC_PRESET, LC_LIFT, LC_DROP, LC_DUP, LC_REN_COMMIT, LC_RESET, LC_BROWSE, LC_SNAP, LC_REEL_INFO };
-enum { LP_LIST, LP_GRID, LP_RENAME };
+enum { LP_LIST, LP_RENAME };
 enum { LJ_NONE, LJ_SAVE, LJ_LOAD, LJ_PRESET, LJ_LIFT, LJ_DUP, LJ_MOVE, LJ_SNAP };
 #define LIB_PRESET_DIR "/yaffs2/user/audio/preset_synth/sampler"   /* the folder the sampler entry lists */
 #define LIB_SAMPLE_MAX 264592                /* the sampler buffer (6 s) */
@@ -140,7 +140,7 @@ static void lib_save_reset(void) { lib_save_direct = 0; lib_save_pending = 0; }
 static void lib_save_abort_direct(void)
 {
     if (!lib_save_direct) return;
-    if (lib_save_pending) { lib_save_reset(); op1_text_entry_close(0); return; }
+    if (lib_save_pending) { lib_save_reset();  return; }
     if (lib.job == LJ_SAVE) {
         if (lib.fd >= 0) { char p[64]; op1_file_close(lib.fd); lib.fd = -1; lib_path(p,lib.idx); op1_file_unlink(p); }
         lib.job = LJ_NONE; lib_save_reset(); op1_toast("save cancelled");
@@ -169,15 +169,8 @@ static void lib_save_done(const char *text, int ok)
     /* Commit the clip name only after the complete raw file is closed. */
     lib.idx = idx; lib.pos = 0; lib.len = frames; lib.fd = -1; lib.job = LJ_SAVE;
 }
-static op1_text_entry_t lib_te;
 static const char lib_chars[] = "abcdefghijklmnopqrstuvwxyz0123456789-_ ";
-static int lib_name_open(const char *title, const char *initial, void (*done)(const char *, int))
-{
-    lib_te.title = title; lib_te.initial = initial; lib_te.charset = lib_chars; lib_te.max = LIB_NAME; lib_te.cols = 13;
-    lib_te.done = done; lib_te.key = 0;
-    if (op1_text_entry(&lib_te) < 0) { op1_toast("busy"); return 0; }
-    return 1;
-}
+#include "inline_name.h"
 static void lib_save_prompt_range(int direct)
 {
     if (lib.job || lib_save_pending || lib.dropping || te_busy() || (te.t==EDIT_TRACK&&edit_failed) ||
@@ -210,8 +203,7 @@ static void lib_save_prompt_range(int direct)
     for(int n=2;n<=LIB_MAX+1&&lib_taken(lib_suggest,-1);n++){
         lib_suggest[8]='-';lib_u(lib_suggest+9,n);
     }
-    if (op1_setting_value("naming", "save") == 1) lib_save_done(lib_suggest, 1);
-    else if (!lib_name_open("save clip", lib_suggest, lib_save_done)) lib_save_reset();
+    if(!lib_name_open("save clip",lib_suggest,lib_save_done))lib_save_reset();
 }
 static void lib_save_prompt(void) { if(te.t==EDIT_TRACK)te_stop_key();lib_save_prompt_range(0); }
 
@@ -350,7 +342,6 @@ static int lib_input(int code, int pressed, int sh)
     const int ours=(code>=0x06&&code<=0x0C)||(code>=0x21&&code<=0x25)||(code>=0x2D&&code<=0x2F)||(code>=0x3B&&code<=0x3E);
     if (!ours) return 0;
     if (!pressed || blue_cursor!=lib_source || navigating || edit_request || lib.job || lib.cmd || lib.dropping) return 1;
-    if(lib.page==LP_GRID)return 1;
     if(lib.page==LP_RENAME){
         if(code==0x3C){op1_edit_owns_turns(0);lib_open_req(LC_REN_COMMIT);}
         else if(code==0x3D){lib_edit_name[0]=0;lib_ren_cursor=0;op1_screen_redraw();}

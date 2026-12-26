@@ -67,6 +67,7 @@ int main(void){
         nm_event(OP1_EV_SAVE_HOLD,bank<<8);
         assert(delayed==bank+1);ms=1999;tick(2);assert(slotSaved==bank);
         ms=2000;tick(4);assert(slotSaved==bank+1&&!ip_on);
+        ms=2999;tick(1);assert(!ip_on);
         ms=3000;tick(3);assert(keys==4*(bank+1)&&ip_on);
         press(KEY_RED,1,0);press(KEY_RED,0,0);assert(!ip_on);
         key.pressed=0;nm_input(&key);ms=0;
@@ -89,6 +90,11 @@ int main(void){
     factory=1;green(1);assert(!ip_on&&saved==2);
     factory=0;link_table=0;green(0);green(0);assert(!ip_on&&saved==2);
 
+    /* Save completion can come after the 3 s request and release. */
+    k.pressed=1;ms=10;source=0;nm_input(&k);nm_event(OP1_EV_SAVE_HOLD,0);
+    ms=2000;tick(1);source=0;ms=3050;tick(1);assert(!ip_on);
+    k.pressed=0;ms=0;nm_input(&k);source=1;tick(4);assert(ip_on&&!grids);
+    press(KEY_RED,1,0);press(KEY_RED,0,0);assert(!ip_on);
     nm_event(OP1_EV_REGISTER,0);source=1;changed=0;loaded_alt=1;
     scroll(1);advance(150);assert(!ons&&!pv_pending);
     enabled=1;test_now=0xffff0000u;scroll(0);advance(50);scroll(1);advance(119);assert(!ons);

@@ -20,7 +20,7 @@ static unsigned ls_ms(void){return (CYCLES()-longsave.start)/400000u;}
 static void ls_release(void){
     unsigned ms=ls_ms();
     longsave.held=0;
-    if(ms>=SAVE_DELAY()+SAVE_RENAME_MS)longsave.rename=1;
+    if(ms>=SAVE_RENAME_AT_MS)longsave.rename=1;
     if(ms<SAVE_DELAY()){
         longsave.cancel=save_cancel(ms,SAVE_DELAY());
         longsave.hide=ms>=SAVE_SHOW_MS;

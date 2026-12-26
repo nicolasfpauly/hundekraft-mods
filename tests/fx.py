@@ -14,6 +14,8 @@ int kn_pk_type_here(int k,const char*t){return 1;}
 int kn_sp_live_type(int side){return side?3:1;}
 int kn_sp_encode(int side,char*out,int n){return snprintf(out,n,"%c1;0",side?'F':'E');}
 static int mode,screen,side,shift,ms,key,clockval,renaming,entry,closed,ntap,liveok=1;
+static uint32_t fake_cycles;
+#define op1_cycles() fake_cycles
 static const char *msg;
 void op1_toast(const char*t){msg=t;}
 #define CUR_MODE mode_v
@@ -118,6 +120,10 @@ int main(void){
  int was=opens;down(8,0,8);step(2000);step(3000);wrong=1;for(int j=0;j<10;j++)pump();assert(was==opens&&!nf_phase);up();wrong=0;mode_v=0;pump();
  down(8,0,8);step(2000);step(3000);for(int j=0;j<10;j++)pump();assert(opens==was+1&&visible>=3&&entryindex==0&&kn_pk_id(0,firstrow)==hn.id);up();
  puts("PASS selection, previous cursor, wrong-ID guard, no popup");
+ mode_v=0;pump();was=opens;fake_cycles=0xffffff00u;
+ down(9,0,24);step(2000);fake_cycles+=3001u*400000u;up();
+ for(int j=0;j<10;j++)pump();assert(opens==was+1);
+ mode_v=0;pump();puts("PASS release between service ticks");
  shift=1;for(int i=0;i<3;i++){
  mode_v=i==2?7:0;screen=i==0?8:24;
  int old=rows();assert(kn_fxp_page_key(60,1));assert(kn_fxp_page_key(60,0));assert(rows()==old+1&&clockval==-2&&!renaming);}

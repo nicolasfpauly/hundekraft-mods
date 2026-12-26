@@ -8,6 +8,9 @@ python3 tests/feedback.py
 "$t/capture"
 cp -R "$KENNEL/synth_sdk" "$t/"
 cp -R src/. "$t/synth_sdk/"
+cp -R modules/clipeditor/src/pair "$t/synth_sdk/"
+"${CC:-clang}" -Wall -Werror -I"$t/synth_sdk" -Imodules/clipeditor/src tests/inline.c -o "$t/inline"
+"$t/inline"
 "${CC:-clang}" -Wall -Werror tests/gestures.c -o "$t/unit"
 "$t/unit"
 case "$(uname)" in Darwin) gc=-Wl,-dead_strip;; *) gc=-Wl,--gc-sections;; esac

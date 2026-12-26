@@ -116,7 +116,7 @@ static int lib_delete(void){
     lib_refresh();return 1;
 }
 static void lib_ren_done(const char *text,int ok){
-    if(lib.page!=LP_RENAME&&lib.page!=LP_GRID)return;
+    if(lib.page!=LP_RENAME)return;
     lib.page=LP_LIST;op1_screen_redraw();
     if(!ok||!item_current()||!text||!*text)return;
     if(blen(text)>LIB_NAME){op1_toast("name too long");return;}
@@ -154,19 +154,11 @@ static void rename_start(void){
     lib_cat(lib_edit_name,lib.e[lib.sel].name);
     int k=blen(lib_edit_name);lib_ren_cursor=k?k-1:0;
     for(int i=0;i<4;i++)acc[i]=0;
-    const gesture_api_v2 *g=lib_profile();
-    if(g ? g->click(0,G_WHITE,0)!=G_GRID :
-           (item.src==SRC_TAPES||op1_setting_value("naming","style")==1)){
-        lib.page=LP_RENAME;op1_edit_owns_turns(1);
-    }else{
-        lib.page=LP_GRID;
-        if(!lib_name_open("RENAME",lib_edit_name,lib_ren_done))lib.page=LP_LIST;
-    }
+    lib.page=LP_RENAME;op1_edit_owns_turns(1);
     op1_screen_redraw();
 }
 static void rename_cancel(void){
     if(lib.page==LP_RENAME)op1_edit_owns_turns(0);
-    if(lib.page==LP_GRID)op1_text_entry_close(0);
     lib.page=LP_LIST;op1_screen_redraw();
 }
 /* A short red click exits. Release during the clock cancels. */

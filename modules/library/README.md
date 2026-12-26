@@ -1,6 +1,6 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.4.1 · experimental
+OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.4.2 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse and audition the files.
 
@@ -42,6 +42,10 @@ Select **Recording → + New**. Choose the source with Shift + Mic. Use Mic to s
 To copy an existing clip from Tape, stop the head over the clip and hold Tape for two seconds. Hold for three seconds to edit the new entry.
 
 The screenshots above show the earlier 0.2.0 layout with example files with OG UI Rounded V5 on a 320 × 160 grid.
+
+## Changes in 0.4.2
+
+Clip and loop names always use the selected row, including without Gestures. Holding for three seconds requests inline editing once the write completes.
 
 ## Changes in 0.4.1
 

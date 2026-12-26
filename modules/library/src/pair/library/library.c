@@ -250,7 +250,7 @@ static void service(void)
 {
     if(longsave.hide){longsave.hide=0;op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);}
     if(longsave.cancel){longsave.cancel=0;op1_toast("CANCELLED");}
-    if(longsave.held&&ls_ms()>=SAVE_DELAY()+SAVE_RENAME_MS)longsave.rename=1;
+    if(longsave.held&&ls_ms()>=SAVE_RENAME_AT_MS)longsave.rename=1;
     if(save_hold_armed&&tape_held&&longsave.held){
         int ms=ls_ms();
         if(ms>=SAVE_DELAY()){save_hold_armed=0;longsave.clip=1;}
@@ -311,7 +311,7 @@ static void event(int id, int32_t arg)
         returning=0;
         delete_stop();
         if(lib.job==LJ_MOVE)rec_move_finish(0);
-        if(lib.page==LP_RENAME||lib.page==LP_GRID)rename_cancel();
+        if(lib.page==LP_RENAME)rename_cancel();
         if(lib.cmd==LC_REN||lib.cmd==LC_REN_COMMIT)lib.cmd=0;
     }
     if(rec.state&&(id==OP1_EV_DISK||id==OP1_EV_TAPE_SWITCH||(id==OP1_EV_MODE&&arg!=2)||
@@ -535,7 +535,6 @@ static void draw_frame(void *r, int32_t screen)
     }
 
     static int was_lib; if(was_lib && !lib.on)op1_screen_redraw(); was_lib=lib.on;
-    if(lib.on&&lib.page==LP_GRID)return;
     if (lib.on) { lib_draw(r);  if(delete_popup)op1_save_clock_word("DELETING"); return; }
 
 }

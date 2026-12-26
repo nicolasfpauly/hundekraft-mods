@@ -4,14 +4,14 @@ OP-1 original · standard Hundekraft 3.4 · experimental
 
 ## Save and rename
 
-Browser 0.6.0 replaces Naming 0.5.0. Remove naming.knl before installing browser.knl in Qennel. Both claim the same save and browser actions. Keep Gestures for the shared editing layout. Back up the previous plugins first and restart once. No firmware patch or profile selection is required.
+Browser 0.6.1 replaces Naming 0.5.0. Remove naming.knl before installing browser.knl in Qennel. Both claim the same save and browser actions. Keep Gestures for the shared editing layout. Back up the previous plugins first and restart once. No firmware patch or profile selection is required.
 
 | File | Version | Role |
 | --- | --- | --- |
 | [gestures.knl](dist/gestures.knl) | 0.3.0 | One encoder layout |
-| [browser.knl](dist/browser.knl) | 0.6.0 | Synth preview, sound saves and preset editing |
-| [fxpresets.knl](dist/fxpresets.knl) | 0.4.0 | FX, LFO, Endless and Finger presets |
-| [library.knl](dist/library.knl) | 0.4.1 | Clips and loops |
+| [browser.knl](dist/browser.knl) | 0.6.1 | Synth preview, sound saves and preset editing |
+| [fxpresets.knl](dist/fxpresets.knl) | 0.4.1 | FX, LFO, Endless and Finger presets |
+| [library.knl](dist/library.knl) | 0.4.2 | Clips and loops |
 
 **Settings → Browser → Synth Preview** defaults to NO. Select YES to audition the synth preset after turning green. Browser waits 120 ms after selection and checks the active slot for a matching sound for up to one second from the turn. It plays C4 for 450 ms with MIDI send disabled. A new selection, playing a key or leaving the browser cancels the preview. This uses the current synth voice and its processing. Drums keep their usual behaviour.
 
@@ -23,13 +23,13 @@ Hold a sound key (1–8) in synth or drum mode, T3 on an effect, T4 on an LFO or
 | 300–999 ms | Save countdown. Release silently cancels. |
 | 1,000–1,999 ms | Release shows CANCELLED. |
 | 2,000 ms | Request a new save. The tick follows success. |
-| 3,000 ms | Open the saved entry for editing once ready. |
+| 3,000 ms | Open the saved entry in its browser for inline editing as soon as its identity is verified. Keep Browser installed for FX, LFO and sequencer renaming. |
 
 **Rename** with green. Turn blue to move and green to change a letter. Press green to advance, white to backspace, Shift + white to clear, Shift + green to confirm, or orange to cancel editing. Cancelling the edit leaves the saved item intact. Hold orange on an editable row to delete. Shift + green on a clip or recording outside edit mode still duplicates it.
 
 **Hardware testing pending.** The stock sound-key path also requires HK's native save event after its free-space and bank checks. If it arrives late, keep holding until confirmation. The sound browser must select the verified folder and name before editing begins. If selection fails, rename the saved sound manually. Do not hold the synth or drum mode key with a sound key unless you intend to overwrite the source. Large audio writes can take longer than three seconds.
 
-Browser and Library were built with the standard beta 27 SDK. Gestures and FX Presets retain their beta 25 builds. Test on disposable material first. Run `python3 tests/stock.py` with KENNEL set to check plugin format, exports and relocation.
+Browser, FX Presets, Library and standard Clip Editor use the beta 27 SDK. Gestures retains its beta 25 build. None of these five binaries can open the text grid. HK Scenes and other plugins can still use it. Test on disposable material first. Run `python3 tests/stock.py` with KENNEL set to check plugin format, exports and relocation.
 
 ## Standalone modules
 
@@ -39,8 +39,8 @@ Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware pat
 | --- | --- | --- |
 | [Keyvel](modules/keyvel) | v10 | [keyvel.knl](dist/keyvel.knl) |
 | [Expression](modules/expression) | v6 | [expression.knl](dist/expression.knl) |
-| [Library](modules/library) | 0.4.1 | [library.knl](dist/library.knl) |
-| [Clip Editor](modules/clipeditor) | 0.1.6 | [clipeditor.knl](dist/clipeditor.knl) |
+| [Library](modules/library) | 0.4.2 | [library.knl](dist/library.knl) |
+| [Clip Editor](modules/clipeditor) | 0.1.7 | [clipeditor.knl](dist/clipeditor.knl) |
 | [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
 
 For NFP 4.9.0 only, use the [alternate Clip Editor](dist/nfp/clipeditor.knl). Install only one variant. The independent [Transfer project](https://github.com/nicolasfpauly/transfer) still requires its firmware patch. Synths stay in their own repositories.
@@ -91,7 +91,7 @@ Use the matching SDK and Blackfin toolchain. The source in `src/` is an overlay.
 export KENNEL=/path/to/ext/kennel
 export TC=/path/to/blackfin-toolchain
 export PYTHON=python3.14
-for plugin in gestures browser fxpresets library; do sh build.sh "$plugin"; done
+for plugin in gestures browser fxpresets library clipeditor; do sh build.sh "$plugin"; done
 python3 tests/stock.py
 shasum -a 256 -c SHA256SUMS
 sh tests/run.sh  # macOS host tests

@@ -1,27 +1,5 @@
-/* Sound naming: hold a sound key to save, keep holding and a letter grid opens; press the same sound key again to
- * save under the typed name, as Maiko Pruett's #249 does. A clean re-implementation from the behaviour in
- * docs/maiko-rebuild.md (no #249 code or bytes). Also the preset tools (our own design, OP1-Emulator
- * docs/trigger-guard-preset-tools-plan-2026-11-09.md section 2; core side kennel/kn_preset_tools.c):
- *   - overwrite: hold SYNTH (or DRUM) and a sound key through the save clock: the save screen says OVERWRITING and
- *     the slot's sound replaces the user preset it was loaded from (its name stays). A factory or unsaved sound
- *     gets the normal grid (a new preset).
- *   - the grid starts with the slot's preset name (factory names too); confirming a taken name gives R246's _1.
- *   - in the sound preset browser (Shift + a sound key), a user preset selected: the white push renames it (the
- *     grid, with its name); Shift + white held through the save clock (DELETING) deletes it, letting go cancels.
- *     Factory presets: a toast. Stock R246 uses none of the four encoder pushes in the browser (mode 8's key
- *     handler 0x01A16F8C passes 0x3B..0x3E on, and the global handler ignores them).
- *   - RENAME IN PLACE (settings DISPLAY white, "naming.style" 1; GRID, 0, is the default): the same white push edits
- *     the name in the browser instead of opening the grid. Blue turns move the cursor, green turns change the
- *     character under it (a..z, 0..9, '-', '_', space), a red turn left deletes the one before it, red push confirms
- *     (op1_preset_rename), white push again or any other key cancels. While it runs the four turns are ours (claim
- *     "key:browser:turn"; R246's list does not move; op1_edit_owns_turns: one click a detent whatever ENCODER STEP,
- *     and the FX / LFO / SEQ preset lists' own turn routes give way) and the selected row shows the edit (nm_ip_draw).
- *
- * When R246's hold-to-save is about to save (OP1_EV_SAVE_HOLD, kennel/kn_save.c) naming holds the save back
- * (op1_snapshot_defer) and opens the core's text entry: the wide grid below, up to 12 characters (#249's limit).
- * The same sound key pressed again finishes it and R246 saves that sound under the name (op1_snapshot_save; R246
- * adds _1, _2 when the name is taken). A mode key or an empty name saves under R246's own date stamp. Releases are
- * not presses, so the release of the key that opened the grid does nothing.
+/* Browser. Two seconds saves a sound. Three seconds selects and edits the
+ * verified saved row in place. Factory entries stay read-only.
  * Copyright (C) 2026 Hundekraft. GPL-3.0-or-later with the OP-1 firmware permission (see LICENSE and NOTICE). */
 #pragma GCC optimize("no-tree-loop-distribute-patterns")          /* a plugin file imports no memcpy / memset */
 #include "../op1_synth.h"
@@ -46,7 +24,6 @@ static const gesture_api_v2 *profile(void) {
 static const uint8_t sound_key[8] = {0x2D, 0x2E, 0x2F, 0x10, 0x11, 0x12, 0x13, 0x14};
 
 static volatile int nm_kind = -1, nm_slot;     /* the held-back save; -1: none */
-static volatile int nm_renaming;               /* the grid is a rename (nm_ref) */
 static op1_preset_ref nm_ref;                  /* the browser entry being renamed or deleted */
 static volatile unsigned delete_bit;
 static volatile int nm_del = -1;               /* delete clock: passes left, -1 none */
@@ -55,32 +32,13 @@ static volatile uint8_t nm_white_down;         /* our white press: its release i
 
 static void nm_done(const char *text, int ok)  /* main loop */
 {
-    if (nm_renaming) {
-        nm_renaming = 0;
-        if (ok && text[0]) op1_preset_rename(&nm_ref, text);   /* toasts "renamed" or why not */
-        return;
-    }
     int kind = nm_kind;
     nm_kind = -1;
     if (kind < 0) return;
     if (op1_snapshot_save(kind, nm_slot, ok ? text : "")) op1_toast("sound not saved");
 }
 
-static int nm_entry_key(int code, int pressed, int shift)   /* KeyHandler, before the entry's own handling */
-{
-    (void)shift;
-    if (!pressed || nm_renaming || nm_kind < 0 || code != sound_key[nm_slot]) return 0;   /* releases and other keys: the entry's */
-    op1_text_entry_close(1);                    /* the same sound key again: save under the name */
-    return 1;
-}
-
-/* the wide knob-coded grid : 13 per row, a..z, then digits, '-', '_' and space. R246 takes all three: factory
- * presets use space and '-' ("low end", "k-pulse"), its own snapshot names '_' (%i%02i%02i_%02i%02i, _%d). */
-static const char nm_charset[] = "abcdefghijklm" "nopqrstuvwxyz" "0123456789-_ ";
 static char nm_initial[NAMING_MAX + 1];
-static op1_text_entry_t nm_entry = { "NAME", nm_initial, nm_charset, NAMING_MAX, 13, nm_done, nm_entry_key };
-
-/* the grid's start text: a preset name in the grid's characters (capitals lowered), cut to 12; "" otherwise */
 static void nm_prefill(const char *name)
 {
     int n = 0;
@@ -121,9 +79,7 @@ static void *ip_obj;                            /* that object (0: not found, ou
 static uint32_t ip_sync;                        /* + 1 at every set of it (the frame after shows it) */
 static int32_t ip_mx, ip_my;                   /* that move, device px Q10 (the text matrix's translation) */
 
-static int nm_auto(void) { return 1; }   /* NAME ON SAVE: 0 GRID (default, unknown), 1 AUTO */
 static volatile int nm_auto_wait;               /* AUTO: the held-back save waits for the next main loop pass (the core takes the defer after the event) */
-static int nm_style(void) { return 1; }   /* 0 GRID (default, unknown), 1 IN PLACE */
 
 static void ip_stop(void)
 {
@@ -599,6 +555,7 @@ static void nm_del_stop(int hide)
 enum { NS_IDLE, NS_DOWN, NS_READY, NS_WAIT, NS_SAVED, NS_BROWSER };
 static struct {
     volatile int phase, key, released, elapsed, abort;
+    uint32_t start;
     int kind, slot, gate, age, visible, old_valid;
     op1_preset_ref old, saved;
 } ns;
@@ -616,14 +573,19 @@ static void ns_input(const op1_input *e){
         return;
     }
     if(!e->pressed){
-        if(e->code==ns.key)ns.released=1;
+        if(ns.phase && e->code==ns.key){
+            /* A file write may span both the threshold and key release. */
+            if(op1_cycles()-ns.start>=SAVE_RENAME_AT_MS*400000u)
+                ns.elapsed=SAVE_RENAME_AT_MS;
+            ns.released=1;
+        }
         return;
     }
     if(ns.phase){ns.abort=1;return;}
     if(e->shift || e->mode<0 || e->mode>1 || op1_text_entry_open() ||
        op1_mode_key_held(e->mode))return;
     for(int i=0;i<8;i++)if(e->code==sound_key[i]){
-        ns.slot=i;ns.kind=e->mode;ns.key=e->code;
+        ns.start=op1_cycles();ns.slot=i;ns.kind=e->mode;ns.key=e->code;
         ns.elapsed=ns.abort=ns.released=ns.visible=ns.age=ns.gate=0;
         ns.phase=NS_DOWN;return;
     }
@@ -650,7 +612,7 @@ static void ns_tick(void){
     int ms=op1_key_held_ms(ns.key);
     if(ms>ns.elapsed)ns.elapsed=ms;
     if(ns.phase==NS_DOWN){
-        if(ns.released || (!ms&&ns.elapsed)){
+        if((ns.released || (!ms&&ns.elapsed)) && !(ns.gate&&ns.elapsed>=SAVE_RENAME_AT_MS)){
             int cancel=save_cancel(ns.elapsed,SAVE_DELAY());
             ns_stop();
             if(cancel)op1_toast("CANCELLED");
@@ -661,8 +623,8 @@ static void ns_tick(void){
             ns.visible=1;op1_save_clock_word(0);
             op1_save_clock_show(ns.kind,ns.slot,save_progress(ms,SAVE_DELAY()));
         }
-        if(ns.gate && ms>=SAVE_DELAY())ns.phase=NS_READY;
-        return;
+        if(!ns.gate || ns.elapsed<SAVE_DELAY())return;
+        ns.phase=NS_READY;
     }
     if(ns.phase==NS_READY){
         ns.old_valid=op1_preset_source(ns.kind,ns.slot,&ns.old)==1;
@@ -683,7 +645,7 @@ static void ns_tick(void){
         op1_save_clock_show(ns.kind,ns.slot,-2);ns.visible=0;ns.phase=NS_SAVED;
     }
     if(ns.phase!=NS_SAVED)return;
-    if(ns.elapsed<SAVE_DELAY()+SAVE_RENAME_MS){
+    if(ns.elapsed<SAVE_RENAME_AT_MS){
         if(!ms||ns.released)ns_stop();
         return;
     }
@@ -752,15 +714,9 @@ static void nm_event(int id, int32_t arg)       /* main loop */
         return;
     }
     nm_prefill(op1_preset_source(kind, slot, &src) >= 0 ? src.name : 0);
-    nm_entry.title = "NAME";
     nm_kind = kind; nm_slot = slot;
-    if (nm_auto()) {                            /* NAME ON SAVE = AUTO: the prefilled name (R246 adds _1, _2 when taken), no grid */
-        op1_snapshot_defer();
-        nm_auto_wait = 1;
-        return;
-    }
-    if (op1_text_entry(&nm_entry)) { nm_kind = -1; return; }   /* no grid: stock saves under its stamp */
     op1_snapshot_defer();
+    nm_auto_wait = 1;
 }
 
 static uint8_t green_down, profile_down;
@@ -808,7 +764,7 @@ static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser
     if (in->mode != MODE_BROWSER || op1_text_entry_open()) return 0;
     enum gesture_action action=g ? g->click(0,knob,in->shift) : G_NONE;
     if (g && action==G_NONE) return 0;
-    if (action==G_RENAME || (!g && in->code == 0x3C && !in->shift)) {
+    if (action==G_RENAME || action==G_GRID || (!g && in->code == 0x3C && !in->shift)) {
         op1_preset_ref ref;
         int picked = op1_preset_pick(&ref);
         if (picked < 0) return 0;
@@ -818,7 +774,7 @@ static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser
         ip_start(&nm_ref);
         return 1;
     }
-    if (g ? (action!=G_DELETE && action!=G_GRID) : in->code != KEY_WHITE) return 0;
+    if (g ? action!=G_DELETE : in->code != KEY_WHITE) return 0;
     op1_preset_ref r;
     int user = op1_preset_pick(&r);
     if (user < 0) return 0;                     /* another list (engines, FX, LFO, sequencers): not ours */
@@ -828,12 +784,8 @@ static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser
         profile_down |= bit; delete_bit=bit; nm_del=DELETE_PASSES; return 1;
     }
     if (in->shift) { nm_white_down = 1; nm_del = DELETE_PASSES; return 1; }
-    if (!g && nm_style()) { nm_white_down = 1; ip_start(&nm_ref); return 1; }   /* IN PLACE: the release is ours */
-    /* rename: the release goes to the text entry (it passes it on to R246), so it is not marked as ours */
-    nm_prefill(r.name);
-    nm_entry.title = "RENAME";
-    nm_renaming = 1;
-    if (op1_text_entry(&nm_entry)) nm_renaming = 0;
+    nm_white_down = 1;
+    ip_start(&nm_ref);
     return 1;
 }
 

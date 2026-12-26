@@ -8,6 +8,8 @@ temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 cp -R "$KENNEL/synth_sdk" "$temp/synth_sdk"
 cp -R src/. "$temp/synth_sdk/"
+mkdir -p "$temp/synth_sdk/plugins/gestures"
+cp ../../src/plugins/gestures/*.h "$temp/synth_sdk/plugins/gestures/"
 folder="$temp/synth_sdk/pair/clipeditor"
 case "${1:-standard}" in
   standard) out=dist ;;

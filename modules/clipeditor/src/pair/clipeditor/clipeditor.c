@@ -283,6 +283,7 @@ static int input(const op1_input *in)
 #endif
  if(in->type==OP1_IN_KEY&&in->code==KEY_SHIFT)shift_held=in->pressed;
  if(in->type==OP1_IN_KEY&&in->code==KEY_TAPE&&!in->pressed)tape_held=0;
+ if(ce_input(in))return 1;
  if(library&&library->busy()){
     if(in->type==OP1_IN_KEY&&!in->pressed&&in->code<64&&taken[in->code]){taken[in->code]=0;return 1;}
     return 0;
@@ -399,6 +400,7 @@ static int input(const op1_input *in)
 static void service(void)
 {
     te_collect();
+    if(ce_name.active&&ce_name.result)ce_finish(ce_name.result==1);
     if(te_retiring)return;
 
  if(req==4){req=0;te_close();if(library)library->browse();return;}
@@ -447,6 +449,7 @@ static void event(int id, int32_t arg)
  if(id==OP1_EV_SERVICE)service();
     if(id==OP1_EV_MODE||id==OP1_EV_DISK||id==OP1_EV_TAPE_SWITCH||id==OP1_EV_TAPE_EDIT||
        (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
+        if(ce_name.active)ce_name.result=-1;
         if(lift_pending)lift_chord=1;
         lift_pending=direct_edit=0;
         if(tape_src>=0&&(id==OP1_EV_TAPE_EDIT||id==OP1_EV_TRANSPORT)){edit_failed=1;te_stop_key();}
@@ -457,7 +460,7 @@ static void event(int id, int32_t arg)
  if((id==OP1_EV_MODE&&arg!=2)||id==OP1_EV_TAPE_SWITCH||id==OP1_EV_DISK){req=0;pend=0;tape_held=0;}
     if(edit_phase&&((id==OP1_EV_MODE&&arg!=2)||id==OP1_EV_TAPE_SWITCH||id==OP1_EV_DISK)){
         if(lib.job==LJ_SAVE){if(lib.fd>=0){char p[64];op1_file_close(lib.fd);lib.fd=-1;lib_path(p,lib.idx);op1_file_unlink(p);}lib.job=LJ_NONE;lib_save_reset();}
-        if(lib_save_pending){lib_save_reset();op1_text_entry_close(0);}
+        if(lib_save_pending){lib_save_reset();}
         edit_cleanup();
     }
     if (id == OP1_EV_MODE && te.t >= 0 && te.t!=EDIT_TRACK) { lib.on = 0; lib.pv = 0; te_close(); }
@@ -594,7 +597,21 @@ static void draw_frame(void *r, int32_t screen)
 
 static void overlay(void *r,int32_t screen){
     te_drawing=1;TE_FENCE();
-    if(!te_retiring&&!te_building)draw_frame(r,screen);
+    if(!te_retiring&&!te_building){
+        draw_frame(r,screen);
+        if(ce_name.active&&te.t>=0&&cl_init(r)){
+            uint32_t h=0x43454e00u+ce_name.cursor;
+            cl_rect(r,0,130,320,30,cl_black);
+            cl_native(r,79,10,136,13,0,ce_name.label,cl_blue,cl_black,120);
+            for(int i=0;i<LIB_NAME&&ce_name.name[i];i++){
+                char glyph[2]={ce_name.name[i],0};
+                cl_native(r,80+i,148+11*i,136,13,0,glyph,c_white,cl_black,11);
+                h=h*33+(uint8_t)glyph[0];
+            }
+            cl_rect(r,148+11*ce_name.cursor,152,9,2,cl_green);
+            op1_screen_hash(0,h);
+        }
+    }
     TE_FENCE();te_drawing=0;
 }
 static void out_post(int16_t *l,int16_t *r){

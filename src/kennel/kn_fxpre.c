@@ -69,7 +69,7 @@ void kn_lfp_words(int feature, const int16_t *rg, const int16_t *p, int16_t *w)
 #include "../plugins/gestures/save_hold.h"
 /* Fixed timing for every bank. */
 #define HOLD_MS SAVE_DELAY()
-#define HOLD_NAME SAVE_RENAME_MS
+#define HOLD_NAME (SAVE_RENAME_AT_MS - HOLD_MS)
 /* Hold-to-save (arch/fx-presets.md): which kind a held key saves, 0 FX / 1 LFO / 2 sequencer (KN_PK_*), -1 none. code T3
  * 0x08 / T4 0x09 / SEQ 0x15; pre the mode before the press (synth 0 or drum 1 only), mode and screen now: T3 on an FX
  * page (screens 8..15), T4 on an LFO page (0x18..0x1E), both in the mode they were pressed in; SEQ in the sequencer
@@ -83,7 +83,7 @@ int kn_hold_target(int code, int pre, int mode, int screen)
     if (code == 0x15) return mode == 7 || mode == pre ? KN_PK_SEQS : -1;
     return -1;
 }
-/* what a hold does at ms: done 0 nothing yet, 1 saved at saved_ms, 2 over (failed, or the grid was opened) */
+/* what a hold does at ms: done 0 nothing yet, 1 saved at saved_ms, 2 over (failed, or inline editing was requested) */
 int kn_hold_step(int ms, int done, int saved_ms)
 {
     if (done == 1) return ms - saved_ms >= HOLD_NAME ? KN_HOLD_NAME : KN_HOLD_NONE;
@@ -810,9 +810,8 @@ void kn_fxp_staged(void)                                          /* KeyHandler,
 }
 
 /* ---- save: the text entry ---- */
-static struct { volatile uint8_t open; uint8_t k, pos; char type[KN_FXP_TYPE + 1]; char val[8 * 7 + KN_PK_REC * 7 + 4]; } sv;
+static struct { uint8_t k, pos; char type[KN_FXP_TYPE + 1]; char val[8 * 7 + KN_PK_REC * 7 + 4]; } sv;
 static char sv_initial[13];
-static const char sv_charset[] = "abcdefghijklm" "nopqrstuvwxyz" "0123456789-_ ";   /* naming's grid */
 static void save_feedback(int kind,int status)
 {
     op1_save_clock_word(status?0:"SAVED");
@@ -820,25 +819,6 @@ static void save_feedback(int kind,int status)
     op1_save_clock_show(kind,-1,status ? -3 : -2);
     if(status)op1_toast(kn_fxp_reason(status));
 }
-static void sv_done(const char *text, int ok)                     /* main loop */
-{
-    if (ok && text[0]) {
-        const char *val = sv.val;
-        if (sv.k >= KN_PK_SEQS) {                                 /* the pattern, as it is now */
-            const int n = kn_sp_encode(sv.k - KN_PK_SEQS, VALP, KN_PK_PAT);
-            val = n > 0 ? VALP : 0;
-        }
-        if(val)save_feedback(BANK_DRUM()?1:0,kn_pk_add(sv.k,sv.type,text,val,0));
-        else op1_toast("not ready");
-    }
-    sv.open = 0;
-}
-/* Preserve stock grid controls and accept a fresh green push, like NFP Naming. */
-static int nfp_confirm(int code,int pressed,int shift) {
-    if (code!=0x3C || !pressed || shift) return 0;
-    op1_text_entry_close(1); return 1;
-}
-static const op1_text_entry_t sv_entry = { "SAVE PRESET", sv_initial, sv_charset, 12, 13, sv_done, nfp_confirm };
 static void sv_fill(int k, int pos, const char *live, const fxpos_t *f, const lfopos_t *l)   /* sv: the live row's value */
 {
     sv.k = (uint8_t)k; sv.pos = (uint8_t)pos;
@@ -862,7 +842,7 @@ int kn_fxp_save(int k, int pos, const char *row_type, int row_len)   /* KeyHandl
 {
     const char *live = 0;
     fxpos_t f; lfopos_t l;
-    if (sv.open || op1_text_entry_open()) {op1_toast("name entry busy");return 1;}
+    if (op1_text_entry_open()) {op1_toast("name entry busy");return 1;}
     if (k == KN_PK_FX) { pos_get(pos, &f); live = pos_name(&f); }
     else if (k == KN_PK_LFO) { lfo_get(pos, &l); live = lfo_name(&l); }
     else live = seq_name(k - KN_PK_SEQS);
@@ -890,9 +870,7 @@ int kn_fxp_save(int k, int pos, const char *row_type, int row_len)   /* KeyHandl
         save_feedback(BANK_DRUM()?1:0,r);
         return 1;
     }
-    sv.open = 1;
-    if (op1_text_entry(&sv_entry)) {sv.open = 0;op1_toast("name entry busy");}
-    return 1;
+
 }
 /* Shift + green push on an FX, LFO or sequencer page (dispatcher.c, at the end of the key path: a page that takes the
  * push itself, an FX's op1_fx_key / shift field, a feature LFO's page or a kennel sequencer, keeps it): 1 = taken */
@@ -920,8 +898,8 @@ int kn_fxp_page_key(int code, int pressed)
  * (kn_hold_target), the Keyboard area not open; any of them failing ends the hold. A save happens once per hold: the key
  * must come up first. The press is taken (kn_hold_key, 3.4 beta 16: before, R246 toggled the FX / LFO or opened SEQ at
  * the press): let go before the clock shows, it goes to R246 as a tap; held until the clock shows, R246 gets nothing.
- * Held on for another second after the save (nfpafk's idea, 3.4): the letter grid opens on the new name. OK renames the preset,
- * leaving the grid keeps the name it was saved under. The key's release then goes the way of any held one (kn_hk_key). ---- */
+ * Held on for another second after the save (nfpafk's idea, 3.4): the browser selects the saved row. OK renames the preset,
+ * leaving the editor keeps the name it was saved under. The key's release then goes the way of any held one (kn_hk_key). ---- */
 extern volatile uint8_t kn_kbarea_shown;                          /* the Keyboard area is open (kn_exports.c: weak zero here, its feature's strong one) */
 static uint8_t hd_code, hd_pre, hd_done, hd_clock, hd_kind;
 static volatile uint8_t hd_turned;                                /* an encoder turned while T3 / T4 is held: no save, no tap (KeyHandler) */
@@ -930,7 +908,7 @@ static kn_hk_t hk;                                                /* the held ke
 /* NFP: key thread publishes one snapshot per physical press. The service may
  * see the target screen several polls after the press. Never save on a
  * different mode, in the browser, or on a turn used as a modifier. */
-static volatile uint32_t press_tag;
+static volatile uint32_t press_tag, hd_start, hd_long_release;
 static uint32_t seen_tag;
 static int hd_target_seen;
 static void hd_hide(void) { if (hd_clock) { op1_save_clock_show(hd_kind, -1, -1); op1_save_clock_word(0); } hd_clock = 0; }
@@ -1045,7 +1023,7 @@ static int hold_save(int k, int pos)                              /* 1 saved (hn
     if (k == KN_PK_FX) { pos_get(pos, &f); live = pos_name(&f); }
     else if (k == KN_PK_LFO) { lfo_get(pos, &l); live = lfo_name(&l); }
     else live = seq_name(k - KN_PK_SEQS);
-    if (!live || sv.open || op1_text_entry_open()) { op1_toast(live?"name entry busy":"nothing to save"); op1_save_clock_show(hd_kind, -1, -3); return 0; }
+    if (!live || op1_text_entry_open()) { op1_toast(live?"name entry busy":"nothing to save"); op1_save_clock_show(hd_kind, -1, -3); return 0; }
     char name[KN_FXP_NAME + 1], msg[KN_FXP_NAME + 36];
     int r = kn_pk_next_name(k, live, name) ? KN_FXP_E_DB : KN_FXP_OK;
     if (!r) {
@@ -1073,6 +1051,12 @@ static void hold_service(void)
     int code = 0, ms = 0;
     for (int i = 0; i < 3 && !code; i++) { ms = op1_key_held_ms(keys[i]); if (ms > 0) code = keys[i]; }
     if (!code || (tag & 255u)!=(unsigned)code) {
+        /* Key-up can land during the database write. Only resume this save. */
+        if(!code && hd_done==1 && hd_long_release==tag && tag==seen_tag &&
+           !SHIFT_DOWN() && !kn_kbarea_shown && !hd_turned &&
+           kn_hold_target(hd_code,hd_pre,mode,CUR_SCREEN)>=0){
+            hd_long_release=0;hd_done=2;hd_hide();hold_name();hd_code=0;return;
+        }
         int cancelled=!code && hd_code && !hd_done && hd_clock &&
             tag==seen_tag && save_cancel(hd_elapsed,HOLD_MS);
         hd_hide();
@@ -1125,7 +1109,7 @@ static void hold_service(void)
         hd_saved_ms = HOLD_MS;
         if(hd_done==1){
             save_feedback(hd_kind,0);
-            if(tag!=press_tag || !op1_key_held_ms(code))hd_done=2;
+            if(tag!=press_tag || (!op1_key_held_ms(code)&&hd_long_release!=tag))hd_done=2;
         }
         return;
     }
@@ -1141,9 +1125,10 @@ static int hk_replay(int code) { return kn_kq_push(code, 1) && kn_kq_push(code, 
  * (its screen, Shift up, the area closed, something live to save) */
 int kn_hold_key(int code, int pressed)
 {
+    if(pressed||code<0)hd_long_release=0;
     if (code==nf_button && pressed && nf_phase==NF_SENT) {
         int match=!SHIFT_DOWN() && nf_button==nf_rename_button() && nf_mine();nf_stop();
-        return !match; /* verified: allow NFP Naming's profile press */
+        return !match; /* verified: allow Browser's inline edit press */
     }
     if(nf_phase && (code<0 || pressed))nf_stop();
     if (code < 0) {                                               /* a turn (dispatcher.c): T3 / T4 is held for it */
@@ -1151,7 +1136,10 @@ int kn_hold_key(int code, int pressed)
         return 0;
     }
     if (code != 0x08 && code != 0x09 && code != 0x15) return 0;
+    if(!pressed && (press_tag&255u)==(unsigned)code &&
+       op1_cycles()-hd_start>=SAVE_RENAME_AT_MS*400000u)hd_long_release=press_tag;
     if (pressed) {
+        hd_start=op1_cycles();
         const int pre=CUR_MODE;
         int allowed=hk.pass!=code && !SHIFT_DOWN() && !kn_kbarea_shown &&
                     (pre==0 || pre==1 || (code==0x15 && pre==MODE_SEQ));
