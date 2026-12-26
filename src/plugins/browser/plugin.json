@@ -1,6 +1,6 @@
 {
   "name": "browser",
-  "version": "0.6.3",
+  "version": "0.6.5",
   "kind": "feature",
   "cold": true,
   "symbol": "FEATURE_browser",
@@ -19,7 +19,7 @@
   "settings": [
     {
       "id": "preview",
-      "label": "AUDITION",
+      "label": "SYNTH AUDITION",
       "type": "choice",
       "default": 1,
       "choices": [
@@ -30,7 +30,22 @@
           "label": "YES"
         }
       ],
-      "help": "Hear synth presets and Library items as you scroll."
+      "help": "Hear a note when scrolling through synth presets."
+    },
+    {
+      "id": "library",
+      "label": "LIBRARY AUDITION",
+      "type": "choice",
+      "default": 1,
+      "choices": [
+        {
+          "label": "NO"
+        },
+        {
+          "label": "YES"
+        }
+      ],
+      "help": "Hear Library items as you scroll. Play still works when off."
     }
   ]
 }

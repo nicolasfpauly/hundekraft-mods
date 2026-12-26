@@ -263,6 +263,9 @@ static void lib_load_start(int e)
    choice in RAM. Check it only after scrolling settles, never on manual Play. */
 static int lib_audition_enabled(void)
 {
+    if(op1_link_get("browser.audition",2,8))
+        return op1_setting_value("browser","library")==1;
+    /* Browser 0.6.3/4 exposed only the shared preference. */
     return !op1_link_get("browser.audition",1,8) ||
            op1_setting_value("browser","preview")==1;
 }

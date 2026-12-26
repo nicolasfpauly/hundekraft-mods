@@ -24,9 +24,10 @@ int op1_key_held_ms(int code){return ms;}
 int op1_key_push(int code,int down){keys++;return 1;}
 static int saved, factory, grids, deleted, changed, preset;
 int op1_link_publish(const char *key,uint16_t v,const void *t,uint32_t s){
+    if(!strcmp(key,"browser.fxedit")){assert(v==1&&s==sizeof browser_fx&&t==&browser_fx);return 0;}
     if(!strcmp(key,"browser.audition")){
         const uint32_t *hdr=t;
-        assert(v==1&&s==8&&hdr[0]==8&&hdr[1]==1);
+        assert(v==2&&s==8&&hdr[0]==8&&hdr[1]==2);
         return 0;
     }
     assert(!strcmp(key,GESTURE_LINK)&&v==2&&s==sizeof api);link_table=t;return 0;
@@ -40,7 +41,7 @@ int op1_text_entry_open(void){return 0;}
 int op1_text_entry(const op1_text_entry_t*t){++grids;return 0;}
 void op1_edit_owns_turns(int on){}
 void op1_toast(const char *s){}
-int32_t op1_setting_value(const char *k,const char *i){if(!strcmp(k,"browser"))return enabled;return !strcmp(k,"gestures")?preset:1;}
+int32_t op1_setting_value(const char *k,const char *i){if(!strcmp(k,"browser")){assert(!strcmp(i,"preview"));return enabled;}return !strcmp(k,"gestures")?preset:1;}
 void op1_save_clock_show(int k,int s,int c){}
 static void green(int sh){
     op1_input in={.type=OP1_IN_KEY,.code=0x3c,.mode=MODE_BROWSER,.pressed=1,.shift=sh};
@@ -66,6 +67,12 @@ static void scroll(int row){
 static void advance(unsigned ms){test_now+=PV_MS(ms);tick(1);}
 int main(void){
     register_profile(OP1_EV_REGISTER,0);
+    bank=2;factory=1;browser_fx.edit(2,0,0);assert(!ip_on);
+    factory=0;browser_fx.edit(3,0,0);assert(!ip_on);
+    browser_fx.edit(2,0,1);assert(ip_on);
+    browser_fx.edit(2,0,0);assert(ip_on);
+    ip_stop();browser_fx.edit(2,0,0);assert(ip_on);
+    browser_fx.edit(2,1,0);assert(!ip_on);
     for(bank=0;bank<2;bank++){
         op1_input key={.type=OP1_IN_KEY,.code=0x2d,.mode=bank,.pressed=1};
         source=0;ms=1;nm_input(&key);ms=1100;tick(1);

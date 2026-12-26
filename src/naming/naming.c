@@ -669,12 +669,38 @@ static void ns_tick(void){
 
 #include "preview.h"
 
+typedef struct {
+    uint32_t size,version;
+    void (*edit)(int kind,int shift,int from_hold);
+} browser_fx_api;
+/* FX lists consume green before feature input, including its release.
+   Handle the press directly on KeyHandler without latching a synthetic key. */
+static void browser_fx_edit(int kind,int shift,int from_hold)
+{
+    if(op1_text_entry_open())return;
+    if(ip_on){
+        if(from_hold || nm_ref.kind!=kind)return;
+        const gesture_api_v2 *g=profile();
+        if(g)profile_edit(g,g->click(1,1,shift),0);
+        else ip_confirm();
+        return;
+    }
+    op1_preset_ref r;
+    int picked=op1_preset_pick(&r);
+    if(picked<0 || r.kind!=kind){op1_toast("select a preset");return;}
+    if(!picked||!r.user){op1_toast("factory preset");return;}
+    ref_copy(&nm_ref,&r);
+    ip_start(&nm_ref);
+}
+static const browser_fx_api browser_fx={sizeof(browser_fx_api),1,browser_fx_edit};
+
 static void nm_event(int id, int32_t arg)       /* main loop */
 {
     /* Presence only. An unknown HK setting otherwise reads like an explicit NO. */
     if(id==OP1_EV_REGISTER){
-        static const uint32_t marker[2]={8,1};
-        op1_link_publish("browser.audition",1,marker,sizeof marker);
+        static const uint32_t marker[2]={8,2};
+        op1_link_publish("browser.audition",2,marker,sizeof marker);
+        op1_link_publish("browser.fxedit",1,&browser_fx,sizeof browser_fx);
     }
     pv_event(id,arg);
     if(id==OP1_EV_DISK || (id==OP1_EV_MODE && arg!=ns.kind && !(ns.phase==NS_BROWSER&&arg==MODE_BROWSER)))ns.abort=1;

@@ -1,6 +1,6 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.1 · experimental
+OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.2 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse the files.
 
@@ -29,7 +29,7 @@ Press green to enter a folder. Press the scissors to open the selected file in [
 
 Press blue to cycle names only → duration → file size → names only. This never changes playback.
 
-With Browser 0.6.3, **Settings → Browser → Audition** controls automatic playback on green turns. YES is the default unless a previous choice was saved. NO makes scrolling silent. Play and Stop still work. Without the Browser audition link, Library keeps automatic playback.
+With Browser 0.6.5, **Settings → Browser → Library Audition** controls automatic playback independently of Synth Audition. The default is YES. NO makes scrolling silent. Play and Stop still work. Browser 0.6.3 and 0.6.4 use their shared Audition choice. Without Browser, Library keeps automatic playback.
 
 <br>
 

@@ -4,18 +4,20 @@ OP-1 original · standard Hundekraft 3.4 · experimental
 
 ## Save and rename
 
-Browser 0.6.3 replaces Naming 0.5.0. Remove naming.knl before installing browser.knl in Qennel. Both claim the same save and browser actions. Keep Gestures for the shared editing layout. Back up the previous plugins first and restart once. No firmware patch or profile selection is required.
+Browser 0.6.5 replaces Naming 0.5.0. Remove naming.knl before installing browser.knl in Qennel. Both claim the same save and browser actions. Keep Gestures for the shared editing layout. Back up the previous plugins first and restart once. No firmware patch or profile selection is required.
 
 | File | Version | Role |
 | --- | --- | --- |
 | [gestures.knl](dist/gestures.knl) | 0.3.0 | One encoder layout |
-| [browser.knl](dist/browser.knl) | 0.6.3 | Synth preview, sound saves and preset editing |
-| [fxpresets.knl](dist/fxpresets.knl) | 0.4.1 | FX, LFO, Endless and Finger presets |
-| [library.knl](dist/library.knl) | 0.5.1 | Clips, loops and recordings with [USB DISK exchange](modules/library#usb-disk-exchange-in-050) |
+| [browser.knl](dist/browser.knl) | 0.6.5 | Synth preview, sound saves and preset editing |
+| [fxpresets.knl](dist/fxpresets.knl) | 0.4.2 | FX, LFO, Endless and Finger presets |
+| [library.knl](dist/library.knl) | 0.5.2 | Clips, loops and recordings with [USB DISK exchange](modules/library#usb-disk-exchange-in-050) |
 
-**Settings → Browser → Audition** controls automatic playback on green turns in both the synth browser and Library 0.5.1. The default is YES. A saved Synth Preview choice carries over. Select NO for silent browsing. In Library, Play still previews manually. Press blue to cycle names only → duration → size. Library without Browser 0.6.3 keeps automatic playback.
+**Settings → Browser** has two independent choices. Synth Audition inherits any saved Synth Preview or Audition value. Library Audition starts at YES. Both default to YES on a fresh install. Set either to NO for silent browsing. In Library, Play still previews manually. Press blue to cycle names only → duration → size.
 
-Browser 0.6.3 includes the 0.6.2 save clock fix. The native clock owns the countdown until the save event.
+**FX Presets 0.4.2** uses Browser 0.6.4 or newer for inline editing. In the FX, LFO, Endless and Finger lists, press green on a user preset to rename it. A factory row stays protected. Hold T3, T4 or SEQ on the relevant page for 2 s to save. Keep holding for 3 s to edit the verified new row directly. The confirmation uses a SAVED toast. Neither a green press in the list nor the handoff to Browser creates an extra preset.
+
+Browser 0.6.5 includes the 0.6.2 save clock fix. The native clock owns the countdown until the save event.
 
 **Synth audition.** Browser waits 120 ms after selection and checks the active slot for a matching sound for up to one second from the turn. It plays C4 for 450 ms with MIDI send disabled. A new selection, playing a key or leaving the browser cancels the preview. This uses the current synth voice and its processing. Drums keep their usual behaviour.
 
@@ -43,7 +45,7 @@ Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware pat
 | --- | --- | --- |
 | [Keyvel](modules/keyvel) | v10 | [keyvel.knl](dist/keyvel.knl) |
 | [Expression](modules/expression) | v6 | [expression.knl](dist/expression.knl) |
-| [Library](modules/library) | 0.5.1 | [library.knl](dist/library.knl) |
+| [Library](modules/library) | 0.5.2 | [library.knl](dist/library.knl) |
 | [Clip Editor](modules/clipeditor) | 0.1.7 | [clipeditor.knl](dist/clipeditor.knl) |
 | [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
 

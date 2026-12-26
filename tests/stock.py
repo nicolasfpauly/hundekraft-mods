@@ -12,9 +12,11 @@ for name in ('gestures','browser','fxpresets','library','clipeditor'):
     obj=reloc.parse(data,api)
     if name=='browser':
         table=reloc.settings_decode(obj['ext'][reloc.EXT_SETTINGS])
-        row,=table['rows']
+        row,lib=table['rows']
         assert table['title']=='BROWSER' and row['id']=='preview'
-        assert row['label']=='AUDITION' and row['default']==1
+        assert lib['id']=='library' and lib['label']=='LIBRARY AUDITION' and lib['default']==1
+        assert lib['choices']==[('NO',0),('YES',1)]
+        assert row['label']=='SYNTH AUDITION' and row['default']==1
         assert row['choices']==[('NO',0),('YES',1)]
     imports=set(obj['imports'])
     # Querying whether another editor is open is safe. Opening/closing one is not.

@@ -38,7 +38,7 @@ int32_t op1_tape_pos_get(void){return head;}
 int op1_tape_current(void){return tape_id;}
 static int audition;
 int32_t op1_setting_value(const char*f,const char*k){
- if(!strcmp(f,"browser")){assert(!strcmp(k,"preview"));return audition;}
+ if(!strcmp(f,"browser")){assert(!strcmp(k,"library"));return audition;}
  return !strcmp(k,"style")?style:name_auto;}
 
 static int32_t lo=100,hi=9321;
@@ -173,10 +173,10 @@ static void arm_save(void){
 }
 int main(void){
  static const op1_feature_t browser={.name="browser"};
- static const uint32_t marker[]={8,1};
+ static const uint32_t marker[]={8,2};
  assert(lib_audition_enabled());
  kn_link_begin(&browser);
- assert(!op1_link_publish("browser.audition",1,marker,sizeof marker));
+ assert(!op1_link_publish("browser.audition",2,marker,sizeof marker));
  kn_link_end();
  kn_link_begin(&FEATURE_library);event(OP1_EV_REGISTER,0);kn_link_end();kn_link_freeze();assert(disk_callback==library_disk);event(OP1_EV_BOOT_DONE,0);
  for(int t=0;t<4;t++){

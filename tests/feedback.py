@@ -33,6 +33,8 @@ static void rename_cancel(void){closing++;}
 static int item_pick(void){return eligible;}
 static void delete_press(int code){del=code;}
 static void op1_save_clock_show(int k,int slot,int v){kind=k;clockval=v;}
+#define OP1_TOAST_DONE 1
+static void op1_toast_kind(int k,const char*s){assert(k==1&&!strcmp(s,"SAVED"));}
 static void op1_save_clock_word(const char *w){word=!!w;}
 static int kn_fxp_reason(int r){return r;}
 static void op1_toast(int v){err=v;}
@@ -58,7 +60,7 @@ int main(void){
  assert(lib_input(62,1,1)&&cmd==LC_REN);
  eligible=cmd=0;assert(lib_input(62,1,1)&&!cmd);
  preset=-1;assert(!lib_profile());
- word=1;save_feedback(1,0);assert(word&&kind==1&&clockval==-2&&!err);
+ word=1;save_feedback(1,0);assert(!word&&kind==1&&clockval==-1&&!err);
  save_feedback(0,7);assert(kind==0&&clockval==-3&&err==7);
 }
 '''

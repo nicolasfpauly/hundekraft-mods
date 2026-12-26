@@ -48,7 +48,7 @@ static enum gesture_action testclick(int editing,unsigned knob,int sh){
  return gesture_click(editing,knob,sh);
 }
 static const gesture_api_v2 hooks={sizeof hooks,2,testclick,0,0};
-static const void *op1_link_get(const char *s,int v,int bytes){return PRESET==3?0:&hooks;}
+static const void *op1_link_get(const char *s,int v,int bytes);
 #define EXPECTED 60
 static int queued,dirty,dispatches,wrong,entryindex=17,opens;
 int kn_kq_push(int c,int p){if(c==63)queued=1;else if(c==EXPECTED&&p)queued=2;else ntap++;return 1;}
@@ -68,10 +68,13 @@ static const char sv_charset[]="abc";
 void sv_fill(int k,int p,const char*t,int*f,int*l){sv.k=k;sv.pos=p;strcpy(sv.type,t);strcpy(sv.val,"1,2,3,4,5,6,7,8");}
 '''
 c+=s[s.index('static void save_feedback('):s.index('static void sv_fill(')]
-c+=s[s.index('int kn_fxp_save('):s.index('/* ---- hold to save')]
+c+=s[s.index('typedef struct {',s.index('static void sv_fill(')):s.index('/* ---- hold to save')]
 c+=s[s.index('static uint8_t hd_code'):s.index('/* ---- rename / delete (kn_preset_tools')]
 c+=r'''
-static int visible,firstrow;
+static int visible,firstrow,manual;
+static void direct(int k,int sh,int held){assert(k==KN_FXP_KIND+hn.k);if(held)opens++;else manual++;}
+static const browser_fx_api api={sizeof api,1,direct};
+static const void *op1_link_get(const char*s,int v,int bytes){assert(!strcmp(s,"browser.fxedit"));return &api;}
 int op1_preset_pick(op1_preset_ref*r){
  if(!visible)return -1;
  int row=firstrow+(entryindex<visible?entryindex:visible-1);
@@ -84,7 +87,7 @@ void pump(void){
  if(q==1){nf_staged();if((!dirty||!visible)&&mode_v==8){
    visible=nf_rows(hn.k,hn.type,strlen(hn.type),&firstrow);
    if(!dirty&&entryindex>=visible)entryindex=visible?visible-1:0;
- }}else if(q==2){if(!kn_hold_key(EXPECTED,1))opens++;}
+ }}else if(q==2){assert(0 && "no synthetic green");}
 }
 void down(int code,int m,int scr){mode_v=m;screen=scr;key=code;ms=1;kn_hold_key(key,1);hold_service();}
 void step(int v){ms=v;hold_service();}
@@ -94,11 +97,13 @@ void run(int code,int m,int scr,int k){
  int before=rows(),en=entry;
  down(code,m,scr);step(1000);assert(clockval==save_progress(1000,2000)&&!renaming);
  step(1999);assert(rows()==before);
- step(2000);assert(rows()==before+1&&clockval==-2&&!renaming&&hn.k==k&&hn.id>=0);
+ step(2000);assert(rows()==before+1&&clockval==-1&&!renaming&&hn.k==k&&hn.id>=0);
  step(2999);assert(entry==en&&!nf_phase);step(3000);step(4000);assert(entry==en&&rows()==before+1);
  int beforeopen=opens;entryindex=17;visible=0;dirty=1;pump();pump();assert(opens==beforeopen&&mode_v==8);
  dirty=0;for(int j=0;j<10;j++)pump();
  assert(opens==beforeopen+1&&entryindex==0&&entry==en&&nf_phase==0);
+ int clicks=manual;
+ assert(kn_fxp_save(k,0,hn.type,strlen(hn.type))&&manual==clicks+1&&rows()==before+1);
  assert(kn_pk_rename(k,hn.id,"test")==0);assert(kn_pk_lookup(k,hn.type,"test")==hn.id);up();mode_v=0;pump();
  printf("PASS %s %d\n",hn.type,k);
 }
@@ -115,7 +120,7 @@ int main(void){
  liveok=0;down(8,0,8);step(2100);up();liveok=1;
  assert(n==rows());
  down(8,0,0);step(80);screen=8;step(160);step(2050);up();assert(n+1==rows());
- down(8,0,8);step(2020);up();assert(clockval==-2&&!renaming);assert(n+2==rows());assert(kn_pk_lookup(0,"delay","test")>=0);
+ down(8,0,8);step(2020);up();assert(clockval==-1&&!renaming);assert(n+2==rows());assert(kn_pk_lookup(0,"delay","test")>=0);
  puts("PASS cancel, no overwrite, transition, repeat");
  int was=opens;down(8,0,8);step(2000);step(3000);wrong=1;for(int j=0;j<10;j++)pump();assert(was==opens&&!nf_phase);up();wrong=0;mode_v=0;pump();
  down(8,0,8);step(2000);step(3000);for(int j=0;j<10;j++)pump();assert(opens==was+1&&visible>=3&&entryindex==0&&kn_pk_id(0,firstrow)==hn.id);up();
@@ -126,7 +131,7 @@ int main(void){
  mode_v=0;pump();puts("PASS release between service ticks");
  shift=1;for(int i=0;i<3;i++){
  mode_v=i==2?7:0;screen=i==0?8:24;
- int old=rows();assert(kn_fxp_page_key(60,1));assert(kn_fxp_page_key(60,0));assert(rows()==old+1&&clockval==-2&&!renaming);}
+ int old=rows();assert(kn_fxp_page_key(60,1));assert(kn_fxp_page_key(60,0));assert(rows()==old+1&&clockval==-1&&!renaming);}
  puts("PASS SHIFT+green FX/LFO/SEQ AUTO");sqlite3_close(db);
 }
 '''
