@@ -1,14 +1,5 @@
-/* Compact 5x7 capitals. Design coordinates are 320 x 160, scaled at the panel edges. */
-static const uint8_t glyph[][5]={
- {62,65,65,65,62},{0,66,127,64,0},{98,81,73,73,70},{34,65,73,73,54},{24,20,18,127,16},
- {39,69,69,69,57},{62,73,73,73,48},{1,113,9,5,3},{54,73,73,73,54},{6,73,73,73,62},
- {126,9,9,9,126},{127,73,73,73,54},{62,65,65,65,34},{127,65,65,34,28},{127,73,73,73,65},
- {127,9,9,9,1},{62,65,73,73,122},{127,8,8,8,127},{0,65,127,65,0},{32,64,65,63,1},
- {127,8,20,34,65},{127,64,64,64,64},{127,2,12,2,127},{127,4,8,16,127},{62,65,65,65,62},
- {127,9,9,9,6},{62,65,81,33,94},{127,9,25,41,70},{70,73,73,73,49},{1,1,127,1,1},
- {63,64,64,64,63},{31,32,64,32,31},{63,64,56,64,63},{99,20,8,20,99},{3,4,120,4,3},
- {97,81,73,69,67},{20,127,20,127,20},{8,8,8,8,8},{8,8,42,28,8},{8,8,62,8,8}
-};
+/* Stock R246 text over the 320 x 160 map. Each slot has fixed geometry and colour. */
+#include "../../op1_synth.h"
 static const char *const names[NKEYS]={
  "HELP","TEMPO","BLUE","GREEN","WHITE","ORANGE","MIC","COM",
  "SYNTH","DRUM","TAPE","MIXER","T1","T2","T3","T4","1","2","3","4","5","6","7","8","SEQ",
@@ -27,18 +18,38 @@ static void box(int x,int y,int w,int h,unsigned col){
         for(int k=a;k<b;k++)p[k]=(uint16_t)col;
     }
 }
-static void label(int x,int y,const char*s,int size,int colour){
-    for(;*s;s++,x+=6*size){
-        int c=*s,g=c>='0'&&c<='9'?c-'0':c>='A'&&c<='Z'?10+c-'A':c=='#'?36:c=='-'?37:c=='>'?38:c=='+'?39:-1;
-        if(g<0)continue;
-        for(int i=0;i<5;i++)for(int j=0;j<7;j++)if(glyph[g][i]&(1<<j))
-            box(x+i*size,y+j*size,size,size,colour);
+static const uint8_t white[]={255,255,255,255}, grey[]={153,149,171,255},
+    blue[]={77,158,255,255}, green[]={91,242,182,255}, orange[]={255,179,36,255};
+static void *renderer;
+#ifndef OP1_HOST
+static uint32_t objects[35][OP1_TEXT_SIZE/4];
+static char shown[35][20];
+#else
+static void host_label(int,int,int,int,int,const uint8_t*,const char*);
+#endif
+static void label(int id,int x,int y,int size,int right,const uint8_t *colour,const char *s){
+    char text[20];int i=0;
+    while(s[i] && i<19){
+        char c=s[i];text[i++]=c>='A'&&c<='Z'?c+32:c;
     }
+    text[i]=0;
+#ifdef OP1_HOST
+    host_label(id,x,y,size,right,colour,text);
+#else
+    static const int32_t identity[9]={1024,0,0,0,1024,0,0,0,1024};
+    if(!shown[id][0])op1_text_ctor_a(objects[id],OP1_Q10(x),y,size,colour,right?2:0);
+    i=0;while(text[i] && shown[id][i]==text[i])i++;
+    if(text[i]!=shown[id][i]){
+        op1_text_set(objects[id],text);
+        do{shown[id][i]=text[i];}while(text[i++]);
+    }
+    op1_text_draw(objects[id],renderer,identity);
+#endif
 }
-static void number(int x,int y,int v,int col){
+static void number(int id,int x,int y,int v,const uint8_t *col){
     char buf[7];int i=6;buf[i]=0;
     do{buf[--i]='0'+v%10;v/=10;}while(v&&i);
-    label(x-6*(6-i),y,buf+i,1,col);
+    label(id,x,y,12,1,col,buf+i);
 }
 static void shape(int x,int y,int w,int h,int b,int col){
     box(x+2,y,w-4,b,col);box(x+2,y+h-b,w-4,b,col);
@@ -55,9 +66,10 @@ static void button(int i,int x,int y,int w,int h){
 }
 static void draw_map(void){
     int c=codes[cursor];
-    label(8,4,"CUSTOM",2,BLUE_C);
-    label(102,4,names[cursor],2,WHITE);
-    label(274,4,selected(c)?"ON":"OFF",2,selected(c)?GREEN:WHITE);
+    label(0,8,3,15,0,blue,"custom");
+    label(1,102,3,15,0,white,names[cursor]);
+    if(selected(c))label(2,311,3,15,1,green,"on");
+    else label(3,311,3,15,1,white,"off");
     button(0,43,23,14,12);button(1,43,38,14,12);
     for(int i=0;i<4;i++)button(i+2,153+i*36,29,17,17);
     button(6,295,23,14,12);button(7,295,38,14,12);
@@ -69,30 +81,39 @@ static void draw_map(void){
         if(black)button(34+i,54+n*18,74,14,16);
         else button(34+i,62+18*n++,94,15,28);
     }
-    if(!enabled||scope!=CUSTOM)label(68,32,enabled?"INACTIVE":"GUARD OFF",1,AMBER);
-    else label(68,32,"ACTIVE",1,GREEN);
-    label(8,132,"BLUE MOVE",1,BLUE_C);label(100,132,"GREEN SET",1,GREEN);
-    label(8,146,"WHITE > TEST",1,WHITE);label(224,146,"ORANGE EXIT",1,AMBER);
+    if(!enabled||scope!=CUSTOM)label(4,68,29,10,0,orange,enabled?"inactive":"guard off");
+    else label(5,68,29,10,0,green,"active");
+    label(6,8,128,11,0,blue,"blue move");
+    label(7,104,128,11,0,green,"green set");
+    label(8,8,144,11,0,white,"white test");
 }
 static void draw_test(void){
     unsigned count=total;
-    label(8,5,"RAW KEYS",2,WHITE);
-    label(219,10,"EVENTS",1,GREY);number(311,10,(int)(count%100000),BLUE_C);
-    label(8,28,"KEY",1,GREY);label(122,28,"EDGE",1,GREY);label(222,28,"INTERVAL",1,GREY);
-    if(!count)label(8,51,"PRESS ANY KEY",2,BLUE_C);
+    label(9,8,3,15,0,white,"raw keys");
+    label(10,207,6,11,0,grey,"events");number(11,311,5,count%100000,blue);
+    label(12,8,25,11,0,grey,"key");
+    label(13,117,25,11,0,grey,"edge");
+    label(14,311,25,11,1,grey,"interval");
+    if(!count)label(15,8,48,14,0,blue,"press any key");
     for(unsigned i=0;i<4&&i<count;i++){
         unsigned r=(count-i-1)%4;
-        int y=44+21*i,ms=history[r].ms,p=history[r].press;
-        label(8,y,names[index_for(history[r].code)],2,i?GREY:WHITE);
-        label(122,y,p?"DOWN":"UP",2,p?GREEN:AMBER);
-        if(ms<0)label(262,y+4,"-",1,WHITE);
+        int id=16+4*i,y=42+21*i,ms=history[r].ms,p=history[r].press;
+        label(id,8,y,14,0,i?grey:white,names[index_for(history[r].code)]);
+        if(p)label(id+1,117,y,14,0,green,"down");
+        else label(id+2,117,y,14,0,orange,"up");
+        char interval[19];int j=18;interval[j]=0;
+        if(ms<0)interval[--j]='-';
         else{
-            label(199,y+4,p?"GAP":"HELD",1,GREY);
-            number(282,y+4,ms,WHITE);label(282,y+4,ms>=10000?"+MS":" MS",1,WHITE);
+            interval[--j]='s';interval[--j]='m';interval[--j]=' ';
+            if(ms>=10000)interval[--j]='+';
+            do{interval[--j]='0'+ms%10;ms/=10;}while(ms);
+            const char *prefix=p?"gap ":"held ";
+            for(int k=p?4:5;k;k--)interval[--j]=prefix[k-1];
         }
+        label(id+3,311,y+2,12,1,white,interval+j);
     }
-    label(8,132,"RAW INPUT ONLY",1,BLUE_C);
-    label(8,146,"WHITE - MAP",1,WHITE);label(224,146,"ORANGE EXIT",1,AMBER);
+    label(32,8,128,11,0,blue,"raw input only");
+    label(33,8,144,11,0,white,"white map");
 }
 static void tg_draw(void *r,int32_t screen){
     (void)screen;
@@ -103,5 +124,7 @@ static void tg_draw(void *r,int32_t screen){
     if(scale_x[320]!=rows)for(int i=0;i<=320;i++)scale_x[i]=(i*rows+160)/320;
     fb=*(uint16_t**)r;
     box(0,0,320,160,INK);
+    renderer=r;
     if(p==MAP)draw_map();else draw_test();
+    label(34,311,144,11,1,orange,"orange exit");
 }

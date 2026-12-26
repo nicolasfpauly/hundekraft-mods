@@ -41,12 +41,18 @@ static void enter(void){
     key(SHIFT,1);tap(BLUE);key(SHIFT,0);advance(110);
     assert(page==MAP&&!shift);
 }
+static FILE *labels;
+static void host_label(int id,int x,int y,int size,int right,const uint8_t *rgb,const char *s){
+    assert(id>=0&&id<35&&*s&&strlen(s)<20&&y+size<=160);
+    fprintf(labels,"%d %d %d %d #%02x%02x%02x %s\n",x,y,size,right,rgb[0],rgb[1],rgb[2],s);
+}
 static uint16_t pixels[400*256];
 static void screen(int w,const char *stem){
     host_screen_scale=w==320?1024:w==376?1203:1280;
     struct {uint16_t *buf;uint32_t stride,rows;} r={pixels,512,400};
     memset(pixels,0x33,sizeof pixels);
-    tg_draw(&r,0);
+    char logname[40];snprintf(logname,sizeof logname,"%s-%d.labels",stem,w);
+    labels=fopen(logname,"w");assert(labels);tg_draw(&r,0);fclose(labels);
     assert(scale_x[320]==w);
     char path[40];snprintf(path,sizeof path,"%s-%d.ppm",stem,w);
     FILE *out=fopen(path,"wb");assert(out);fprintf(out,"P6\n%d %d\n255\n",w,w/2);

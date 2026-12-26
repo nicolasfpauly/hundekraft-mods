@@ -67,7 +67,7 @@ This design capture shows the intended Notes layout. The firmware controls the g
 
 ## Trigger Guard
 
-[Trigger Guard 2.0.0](dist/trigguard.knl) targets standard HK 3.4 beta 27. Replace the existing trigguard.knl and restart. Only one feature can own the key filter.
+[Trigger Guard 2.0.1](dist/trigguard.knl) targets standard HK 3.4 beta 27. Replace the existing trigguard.knl and restart. Only one feature can own the key filter.
 
 In **Settings → Keys → Protected Keys**, choose Notes for the 24 musical keys, All for all 58 switches including encoder clicks, or Custom for a saved selection. A fresh Custom setup includes the 24 notes, T3 and Scissors. Encoder rotation and software-injected events bypass the filter.
 
@@ -82,7 +82,7 @@ Turn white clockwise for raw diagnostics. Press T3 or Scissors and look for shor
 ![Custom map](images/trigguard-map.png)
 ![Diagnostic example](images/trigguard-test.png)
 
-These are simulator renders. Host tests cover all 58 switches and three display sizes. Hardware verification is pending.
+Both panels use native OP-1 firmware text. These simulator previews approximate it with OG UI Rounded Original. Host tests cover all 58 switches and three display sizes. Hardware verification is pending.
 
 ## Capture 0.2.0 · experimental
 
