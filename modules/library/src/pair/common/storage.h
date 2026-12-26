@@ -33,7 +33,8 @@ static lib_t lib;
  * never freed while the audio callback might still be reading it. */
 static volatile uint8_t lib_direct, lib_source, blue_cursor;
 static int blue_remainder;
-static void reset_source(void){blue_cursor=0;blue_remainder=0;lib_source=0;}
+static void lp_clear_keys(void);
+static void reset_source(void){lp_clear_keys();blue_cursor=0;blue_remainder=0;lib_source=0;}
 static volatile uint8_t lib_show_size=0,opening_list;
 static void lib_prepare_list(void){
     reset_source();lib_show_size=0;opening_list=1;
@@ -327,6 +328,31 @@ static int lib_hooked(void) { return lib.on && lib.pv == 1 && lib_preview_buffer
 
 /* ---- keys (key thread): 1 = taken ---- */
 static void lib_open_req(int cmd) { lib.cmd = (uint8_t)cmd; }
+static int lp_key_context(void){
+    return lib.on && lib_source==SRC_LOOPS && blue_cursor==SRC_LOOPS &&
+        lib.page==LP_LIST && !lib.job && !lib.cmd && !lib.dropping && !navigating;
+}
+static void lp_solo_service(void){
+    if(!lp_down)return;
+    if(!lp_key_context()){lp_clear_keys();return;}
+    uint32_t now=CYCLES();
+    for(int t=0;t<4;t++){
+        unsigned bit=1u<<t;
+        if((lp_down&bit)&&!(lp_solo&bit)&&now-lp_pressed[t]>=LP_SOLO_DELAY){
+            lp_solo|=bit;
+            op1_screen_redraw();
+        }
+    }
+}
+static void lp_release(int t){
+    unsigned bit=1u<<t;
+    if(!(lp_down&bit))return;
+    lp_down&=~bit;
+    if(lp_key_context() && !(lp_solo&bit) && CYCLES()-lp_pressed[t]<LP_SOLO_DELAY)
+        lp.mask^=bit;
+    lp_solo&=~bit;
+    op1_screen_redraw();
+}
 static int lib_input(int code, int pressed, int sh)
 {
     const int ours=(code>=0x06&&code<=0x0C)||(code>=0x21&&code<=0x25)||(code>=0x2D&&code<=0x2F)||(code>=0x3B&&code<=0x3E);
@@ -364,7 +390,8 @@ static int lib_input(int code, int pressed, int sh)
         if(code==0x3e&&!sh){lib_open_req(LC_CLOSE);return 1;}
     }
     if(lib_source==SRC_LOOPS){
-        if(code>=6&&code<=9){lp.mask^=1<<(code-6);op1_screen_redraw();}
+        if(code>=6&&code<=9){int t=code-6;
+            if(!(lp_down&(1u<<t))){lp_pressed[t]=CYCLES();lp_down|=1u<<t;}}
         else if(code==0x0a){
             if(!lp.mask)op1_toast("select tracks");
             else if(lib.sel<lib.n){

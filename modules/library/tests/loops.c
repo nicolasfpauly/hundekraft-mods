@@ -221,8 +221,18 @@ int main(void){
     step();
  }
  tap(7);tap(9);assert(lp.mask==5);tap(0x22);preview(l,r);assert(l[0]==100);
+ for(int t=0;t<4;t++){
+    host_cycles=0xffffff00u;assert(k(6+t,1,0));host_cycles+=LP_SOLO_DELAY-1;step();
+    assert(lp_audible()==5);host_cycles++;step();
+    assert(lp_audible()==(1<<t)&&lp.mask==5);
+    int p=lo+lib.pv_pos;preview(l,r);assert(l[0]==tracks[t][p]/4);
+    assert(k(6+t,0,0));step();assert(lp_audible()==5&&lp.mask==5);
+ }
+ puts("PASS temporary solo T1-T4, audio, timing, wrap, Lift selection");
  tap(6);tap(8);tap(10);assert(!lp.armed&&lib.on);
- tap(6);tap(8);tap(10);assert(!lib.on&&lp.armed&&lp.channels==5&&!active_files);
+ tap(6);tap(8);assert(k(7,1,0));host_cycles+=LP_SOLO_DELAY;step();
+ assert(lp_audible()==2);tap(10);assert(!lib.on&&lp.armed&&lp.channels==5&&!active_files);
+ assert(!lp_down&&!lp_solo);assert(k(7,0,0));assert(lp.channels==5);
  head=100;tap(11);assert(!tape_writes);
  head=LP_END-1;tap(11);assert(!tape_writes);
  head=12000;tracks[0][head+5000]=1;tap(11);assert(!tape_writes);tracks[0][head+5000]=0;

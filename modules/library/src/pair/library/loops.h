@@ -1,4 +1,4 @@
-/* Library 0.3.0, OP-1 R246 / HK beta 25. GPL-3.0-or-later with OP-1 permission.
+/* Library 0.5.3, OP-1 R246 / HK beta 27. GPL-3.0-or-later with OP-1 permission.
  * Four planar lanes per block. Audio consumes only published RAM blocks.
  * All file and tape operations run in SERVICE. No native clipboard mutation. */
 #define LP_ROOT "/yaffs2/user/loops"
@@ -139,8 +139,17 @@ static void lp_preview(void){
         if(!lib.pv_new&&lib.pv)lib.pv_blk[k]=block;
     }
 }
+/* Temporary audition never changes the Lift selection. */
+#define LP_SOLO_DELAY (300u*400000u)
+static volatile unsigned lp_down,lp_solo;
+static uint32_t lp_pressed[4];
+static void lp_clear_keys(void){lp_down=lp_solo=0;}
+static int lp_audible(void){
+    unsigned solo=lp_solo;
+    return solo?(int)(solo & (0u-solo)):lp.mask;
+}
 static void lp_mix(int16_t*l,int16_t*r){
-    int mask=lp.mask;
+    int mask=lp_audible();
     for(int i=0;i<64;i++){
         int pos=lib.pv_pos,block=pos/LP_BLOCK,start=block*LP_BLOCK;
         int k=lib.pv_blk[0]==block?0:lib.pv_blk[1]==block?1:-1;
@@ -294,7 +303,7 @@ static void lp_service(void){
     }
     int n=lp_count(lp.pos),size=n*8,at=lp.base+lp.pos;
     int16_t *buf=lib_direct_rb;
-    op1_save_clock_word(lp.state==LP_SAVE?0:lp.state==LP_CHECK?"CHECK":"DROP");
+    op1_save_clock_word(lp.state==LP_SAVE?0:lp.state==LP_CHECK?"REVIEW":"WRITING");
     op1_save_clock_show(0,-1,320-(int)((unsigned)lp.pos/(1+lh.len/320)));
     if(lp.state==LP_SAVE){
         for(int t=0;t<4;t++)if(op1_tape_read(t,at,n,buf+t*n)!=n){lp_finish("read failed");return;}

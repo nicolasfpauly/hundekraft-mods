@@ -147,6 +147,9 @@ static int input(const op1_input *in)
  if(in->type==OP1_IN_KEY&&in->code==KEY_TAPE&&!in->pressed)tape_held=save_hold_armed=0;
  if(in->type==OP1_IN_KEY&&in->code<64){
     int key=in->code;
+    if(key>=6&&key<=9&&!in->pressed&&taken[key]){
+        lp_release(key-6);taken[key]=0;return 1;
+    }
     if(key==0x0a&&!in->pressed&&lp.swallow){lp.swallow=0;return 1;}
     if(lp.held&&!in->pressed&&(key==0x0a||key==KEY_SHIFT)){
         lp.held=0;
@@ -249,6 +252,7 @@ static int input(const op1_input *in)
 }
 static void service(void)
 {
+    lp_solo_service();
     if(longsave.hide){longsave.hide=0;op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);}
     if(longsave.cancel){longsave.cancel=0;op1_toast("CANCELLED");}
     if(longsave.held&&ls_ms()>=SAVE_RENAME_AT_MS)longsave.rename=1;
@@ -297,6 +301,7 @@ static void event(int id, int32_t arg)
     (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
     if(longsave.held)longsave.hide=1;
     longsave.held=longsave.saved=longsave.rename=longsave.clip=0;
+    lp_clear_keys();
     if(lp.held){lp.held=0;lp.swallow=1;lp.hide=1;}
     if(lp.state||lp.request)lp.cancel=1;
     lp.armed=0;
@@ -464,7 +469,8 @@ static void lib_draw(void *r)
     int first=sel-2;if(first>n-6)first=n-6;if(first<0)first=0;
     for(int i=first;i<n&&i<first+6;i++){h=h*33+(uint32_t)lib.e[i].len;for(int k=0;k<LIB_NAME&&lib.e[i].name[k];k++)h=h*33+(uint8_t)lib.e[i].name[k];}
     if(lib.page==LP_RENAME){h=h*33+lib_ren_cursor;for(int k=0;k<LIB_NAME&&lib_edit_name[k];k++)h=h*33+(uint8_t)lib_edit_name[k];}
-    op1_screen_hash(0,h*33+lp.mask);
+    unsigned solo=lp_solo;
+    op1_screen_hash(0,(h*33+lp.mask)*33+solo);
     cl_rect(r,0,0,320,160,cl_black);
     const uint16_t *ear=cl_rows==400?ear_400:cl_rows==376?ear_376:ear_320;
     const int ew=cl_rows==400?EAR_W_400:cl_rows==376?EAR_W_376:EAR_W_320;
@@ -480,6 +486,19 @@ static void lib_draw(void *r)
     cl_rect(r,162,9,1,132,cl_blue);
 
     if(src!=lib_source)return;
+    if(src==SRC_LOOPS && n && lib.page==LP_LIST){
+        for(int t=0;t<4;t++){
+            int y=52+22*t,on=!!(lp.mask&(1<<t));
+            char digit[2]={'1'+t,0};
+            cl_rect(r,14,y,22,17,on?cl_green:c_grey);
+            if(!on)cl_rect(r,15,y+1,20,15,cl_black);
+            cl_native(r,47+t+4*on,25,y+3,11,3,digit,on?cl_black:c_white,on?cl_green:cl_black,12);
+            if((solo & (0u-solo))==(1u<<t)){
+                cl_rect(r,9,y,2,17,c_white);
+                cl_rect(r,39,y,2,17,c_white);
+            }
+        }
+    }
     if(lib.job==LJ_SNAP){
         int pct=snap_pct;
         cl_native(r,46,172,56,13,0,rs_writing?"restoring":snap_check?"checking":"saving",cl_green,cl_black,130);
