@@ -11,7 +11,7 @@ Browser 0.6.1 replaces Naming 0.5.0. Remove naming.knl before installing browser
 | [gestures.knl](dist/gestures.knl) | 0.3.0 | One encoder layout |
 | [browser.knl](dist/browser.knl) | 0.6.1 | Synth preview, sound saves and preset editing |
 | [fxpresets.knl](dist/fxpresets.knl) | 0.4.1 | FX, LFO, Endless and Finger presets |
-| [library.knl](dist/library.knl) | 0.4.2 | Clips and loops |
+| [library.knl](dist/library.knl) | 0.5.0 | Clips, loops and recordings with [USB DISK exchange](modules/library#usb-disk-exchange-in-050) |
 
 **Settings → Browser → Synth Preview** defaults to NO. Select YES to audition the synth preset after turning green. Browser waits 120 ms after selection and checks the active slot for a matching sound for up to one second from the turn. It plays C4 for 450 ms with MIDI send disabled. A new selection, playing a key or leaving the browser cancels the preview. This uses the current synth voice and its processing. Drums keep their usual behaviour.
 
@@ -39,7 +39,7 @@ Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware pat
 | --- | --- | --- |
 | [Keyvel](modules/keyvel) | v10 | [keyvel.knl](dist/keyvel.knl) |
 | [Expression](modules/expression) | v6 | [expression.knl](dist/expression.knl) |
-| [Library](modules/library) | 0.4.2 | [library.knl](dist/library.knl) |
+| [Library](modules/library) | 0.5.0 | [library.knl](dist/library.knl) |
 | [Clip Editor](modules/clipeditor) | 0.1.7 | [clipeditor.knl](dist/clipeditor.knl) |
 | [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
 

@@ -21,6 +21,7 @@ static int ensure_audio(void){
  return hooked;
 }
 static const LibraryAPI api={sizeof api,1,local_busy,ensure_audio,back,browse};
+#include "../common/exchange.h"
 static void handoff(void){
  if(!edit_request)return;
  edit_request=0;
@@ -302,10 +303,12 @@ static void event(int id, int32_t arg)
  }
  if(id==OP1_EV_TAPE_EDIT&&lp.state&&OP1_TAPE_EDIT_OP(arg)!=OP1_TAPE_TOOL)lp.cancel=1;
  if(id==OP1_EV_REGISTER){
+  if(op1_disk_register(library_disk))disk_warning=1;
   published=op1_link_publish("library.ui",1,&api,sizeof api)==0;
   return;
  }
- if(id==OP1_EV_BOOT_DONE)bind_pair();
+ if(id==OP1_EV_BOOT_DONE){bind_pair();disk_booted=1;}
+    if(id==OP1_EV_DISK)disk_active=arg;
     if(id==OP1_EV_DISK||id==OP1_EV_TAPE_SWITCH||(id==OP1_EV_MODE&&arg!=2)||
        (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
         returning=0;
@@ -318,7 +321,13 @@ static void event(int id, int32_t arg)
        (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED))){
         rec.state=R_EXIT;rec.error=4;rec_service();
     }
-    if (id == OP1_EV_SERVICE) {service();}
+    if (id == OP1_EV_SERVICE) {
+        if(disk_booted && disk_warning && !disk_active){
+            op1_toast(disk_warning==1?"disk slots full":"library incomplete");
+            disk_warning=0;
+        }
+        service();
+    }
     if (id == OP1_EV_TRANSPORT && op1_tape_transport() != OP1_TAPE_STOPPED) { save_hold_armed = 0; lib_save_abort_direct(); }
     if (id == OP1_EV_TRANSPORT && lib_direct && op1_tape_transport() != OP1_TAPE_STOPPED) { lib_pv_stop(); if (!lib.job) lib_direct_close(); }
     if (id == OP1_EV_TAPE_EDIT) lib_edit(OP1_TAPE_EDIT_OP(arg) == OP1_TAPE_DROP, OP1_TAPE_EDIT_BEFORE(arg));

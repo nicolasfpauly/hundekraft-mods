@@ -12,6 +12,8 @@ static op1_input_observer_fn observer;
 int op1_input_observe_at(op1_input_observer_fn fn,int prio){assert(!observer&&prio==OP1_INPUT_READ);observer=fn;return 0;}
 int op1_input_unobserve(op1_input_observer_fn fn){assert(fn==observer);observer=0;return 0;}
 const kn_fat_dev_t kn_img_dev={0};
+static op1_disk_fn disk_callback;
+int op1_disk_register(op1_disk_fn fn){disk_callback=fn;return 0;}
 int32_t op1_tape_bpm10(void){return 1200;}
 static int longclip,failread,noheap;
 static int transport, selected_track=2, active_files, pos, copies, mask, close_calls, last, removed;
@@ -167,7 +169,7 @@ static void arm_save(void){
  assert(k(10,1,1));host_cycles+=LP_HOLD;step();assert(k(10,0,1));step();
 }
 int main(void){
- kn_link_begin(&FEATURE_library);event(OP1_EV_REGISTER,0);kn_link_end();kn_link_freeze();event(OP1_EV_BOOT_DONE,0);
+ kn_link_begin(&FEATURE_library);event(OP1_EV_REGISTER,0);kn_link_end();kn_link_freeze();assert(disk_callback==library_disk);event(OP1_EV_BOOT_DONE,0);
  for(int t=0;t<4;t++){
     counts[t]=2;clips[t][0]=(op1_tape_clip){0,4400};clips[t][1]=(op1_tape_clip){4800,10000};
     for(int i=0;i<10000;i++)if(i<4400||i>=4800)tracks[t][i]=100*(t+1)+i%50;

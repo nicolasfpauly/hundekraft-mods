@@ -1,6 +1,6 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.4.2 · experimental
+OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.0 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse and audition the files.
 
@@ -19,7 +19,7 @@ Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape*
 
 Loops uses its own file-backed selection because the stock clipboard accepts a single track or all four. The normal clipboard is separate. A subsequent native Drop can paste its previous contents. With Gestures 0.3.0, press **green** to rename, **Shift + green** to confirm or **orange** to cancel. Hold orange for two seconds to delete it.
 
-The internal folder `/yaffs2/user/loops` holds up to 64 numbered `.loop` files, subject to free space. Each stores four 44.1 kHz mono 16-bit lanes, silence, relative clip boundaries, BPM and a CRC. Files use about 353 kB per second plus a header. The preview plays at the original speed. Drop leaves the destination tempo and loop points unchanged. No time stretching or USB folders.
+The internal folder `/yaffs2/user/loops` holds up to 64 numbered `.loop` files, subject to free space. Each stores four 44.1 kHz mono 16-bit lanes, silence, relative clip boundaries, BPM and a CRC. Files use about 353 kB per second plus a header. The preview plays at the original speed. Drop leaves the destination tempo and loop points unchanged. No time stretching.
 
 A capture is refused if a boundary would create a clip shorter than the firmware minimum. Drop checks the checksum, clip capacity, end of tape and destination audio before writing. A selected lane with no clips is skipped. Existing clips and nonzero audio block a paste on the target lanes. Recovery after an I/O error is best effort. Keep a backup and test on a spare tape before using this on a project.
 
@@ -43,6 +43,24 @@ To copy an existing clip from Tape, stop the head over the clip and hold Tape fo
 
 The screenshots above show the earlier 0.2.0 layout with example files with OG UI Rounded V5 on a 320 × 160 grid.
 
+## USB DISK exchange in 0.5.0
+
+On standard HK 3.4 beta 27, enter COM → DISK and wait for the OP-1 volume to appear. Library uses one official plugin disk slot. It does not require the NFP patch or an external USB drive.
+
+| Folder | Export | Import |
+| --- | --- | --- |
+| `/library/clips` | Mono 44.1 kHz 16-bit WAV | WAV or AIFF, up to 90 seconds |
+| `/library/loops` | Native four-track `.loop` with clip boundaries, tempo and checksum | Native Library `.loop` files only |
+| `/library/recordings` | Mono 44.1 kHz 16-bit WAV | WAV or AIFF, up to 90 seconds |
+
+Put files directly in these folders. Use simple ASCII names with letters, digits, spaces, underscores and hyphens. Keep stems to 14 characters for clips and loops or 43 for recordings. USB imports accept integer PCM mono or stereo, 16/24/32 bit, 8–96 kHz. Library converts it to mono 44.1 kHz. Clips and loops have 64 slots each.
+
+Eject the volume before leaving DISK. HK reads new files on exit or at the next boot. An existing name, ignoring case, is skipped. Renaming an export on the Mac can add a copy. Removing an export does not delete the internal original. To replace audio, import a new name and check it before deleting the old version on the instrument.
+
+The disk is temporary and shares space with the tape. Keep originals on the computer. Allow time for large loops before the volume appears. If Library reports `library incomplete`, check space, names and file formats, then verify the files on the OP-1 before retrying. `disk slots full` means no HK callback slot was available. Boot-time errors may not be visible until the UI starts.
+
+Tested with the SDK FAT implementation on simulated volumes and flash storage. Physical OP-1 testing is pending.
+
 ## Changes in 0.4.2
 
 Clip and loop names always use the selected row, including without Gestures. Holding for three seconds requests inline editing once the write completes.
@@ -55,7 +73,7 @@ Green waits 60 ms for scrolling to settle before starting file playback. Play st
 
 [library.knl](../../dist/library.knl)
 
-Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths. This version does not add USB DISK folders.
+Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths.
 
 The standalone build passed host simulations with mocked device services and a beta 27 import and relocation check. Hardware verification is outstanding.
 

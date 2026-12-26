@@ -19,6 +19,9 @@ for name in ('gestures','browser','fxpresets','library','clipeditor'):
     imports=set(obj['imports'])
     # Querying whether another editor is open is safe. Opening/closing one is not.
     assert not imports.intersection({'_op1_text_entry','_op1_text_entry_close'}), name
+    if name=='library':
+        assert {'_op1_disk_register','_kn_img_dev','_kn_fat_mount','_kn_fat_flush'} <= imports
+        assert '_kn_nfp_register' not in imports
     if imports-exports: raise ValueError((name,imports-exports))
     addresses={n:0x1e00100+64*i for i,n in enumerate(sorted(imports))}
     for base in (0x1000000,0x1400000):
