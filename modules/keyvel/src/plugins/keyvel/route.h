@@ -1,4 +1,4 @@
-/* HK beta 25 standard firmware. Temporary first-page locks based on seq/plk.c and
+/* HK beta 27 standard firmware. Temporary first-page locks based on seq/plk.c and
    kennel/kn_midi.c (Hundekraft, xoza, tencur). GPL-3.0-or-later. */
 extern volatile uint8_t kn_kbarea_shown;
 #ifndef HOST_VEL
@@ -48,10 +48,10 @@ static int applyv(int dest,int value){
  lockv.live=1;w[k]=lockv.last;return 1;
 }
 /* The standard Keyboard Area owns T1 (Scale), T2, T3 and T4.
-   Let it handle the mode press and the queued 2 s reload. On release,
-   suspend its current tab until a T key or mode key returns control. */
+   Let it handle the mode press and the queued 2 s reload. Before the first overlay pass,
+   suspend its current tab until a mode key returns control. */
 static volatile int velocity_page; /* 0 closed, 1 synth, 2 drum */
-static int suspended, pending;
+static volatile int suspended, pending;
 static unsigned vp_held;
 static void close_velocity(int resume){
  if(!velocity_page)return;
@@ -61,23 +61,40 @@ static void close_velocity(int resume){
  vp_push(-2);
  op1_screen_redraw();
 }
-static int inputv(const op1_input *in){
- int c=in->code,key=in->type==OP1_IN_KEY;
- if(key&&in->pressed&&(c<=5||c==21||c==43||c==44||(c>=6&&c<=9))){
-  int was_open=velocity_page||kn_kbarea_shown;
-  close_velocity(1);
-  if(c==2||c==3)pending=(in->shift&&!was_open&&!pending)?c:-1;
-  else pending=0;
- }
- if(key&&(c==2||c==3)&&!in->pressed){
+/* Keyvel (15) runs before the native Keyboard Area (20). Keep the
+   pending key until release for the two-second preset reload. */
+static void show_velocity(int c){
+ if((c!=2&&c!=3)||velocity_page)return;
   if(pending==c&&VMODE==c-2&&KV_BANK==c-2&&
      (c==2?kn_kbarea_shown!=0:kn_kbarea_shown==0)){
    suspended=kn_kbarea_shown;
    kn_kbarea_shown=0;
    vp_push(-1);
    velocity_page=c-1;
-   op1_screen_redraw();
+
   }
+}
+static int inputv(const op1_input *in){
+ int c=in->code,key=in->type==OP1_IN_KEY;
+ /* Close without resuming the suspended Keyboard Area. Forward the
+    original T key to the instrument, including its normal Shift behaviour. */
+ if(key&&in->pressed&&c>=6&&c<=9&&(velocity_page||pending==2||pending==3)){
+  int opening=pending;
+  pending=0;
+  if(opening==2)kn_kbarea_shown=0;
+  close_velocity(0);
+  restorev();
+  return 0;
+ }
+ if(key&&in->pressed&&(c<=5||c==21||c==43||c==44)){
+  int was_open=velocity_page||kn_kbarea_shown;
+  close_velocity(1);
+  if(c==2||c==3)pending=(in->shift&&!was_open&&!pending)?c:-1;
+  else pending=0;
+ }
+ if(key&&(c==2||c==3)&&!in->pressed){
+  show_velocity(c);
+  if(velocity_page)op1_screen_redraw();
   pending=0;
  }
  if(key&&c>=59&&c<=62){

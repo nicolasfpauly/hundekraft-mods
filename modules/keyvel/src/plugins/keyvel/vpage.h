@@ -1,4 +1,4 @@
-/* HK 3.4 beta 25, velocity overlay. Keep the original keyvel identity and calibration. */
+/* HK 3.4 beta 27, velocity overlay. Keep the original keyvel identity and calibration. */
 #include "../expression/ui.h"
 typedef struct {int lo,hi,curve,target;} vcfg;
 static vcfg vs[16];
@@ -74,7 +74,7 @@ static void vp_draw(void *scr,int dt){
  static const int8_t wave[]={0,1,1,3,3,3,4,1,4,-3,5,-5,7,-5,8,-3,8,3,9,5,11,5,12,3,12,-3,13,-5,15,-5,16,-3,16,3,17,5,19,5,20,3,20,-1,21,-3,23,-3,24,-1};
  static const int8_t fx[]={3,6,3,-4,3,-4,5,-6,5,-6,9,-6,0,-1,7,-1,10,-3,18,6,10,6,18,-3};
  const int8_t *pts=v.target<=4?wave:fx;
- const uint8_t *ink=kb_blue;
+ const uint8_t *ink=off?kb_grey:kb_blue;
  int n=v.target<=4?sizeof(wave):sizeof(fx),k=(v.target-1)&3;
  for(int j=0;j+3<n;j+=v.target<=4?2:4){
    op1_pt a={(206+pts[j])*1024,(120+pts[j+1])*1024},b={(206+pts[j+2])*1024,(120+pts[j+3])*1024};

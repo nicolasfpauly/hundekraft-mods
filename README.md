@@ -37,7 +37,7 @@ Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware pat
 
 | Module | Version | Download |
 | --- | --- | --- |
-| [Keyvel](modules/keyvel) | v10 | [keyvel.knl](dist/keyvel.knl) |
+| [Keyvel](modules/keyvel) | v14 · HK 3.4 beta 27 | [keyvel.knl](dist/keyvel.knl) |
 | [Expression](modules/expression) | v6 | [expression.knl](dist/expression.knl) |
 | [Library](modules/library) | 0.5.0 | [library.knl](dist/library.knl) |
 | [Clip Editor](modules/clipeditor) | 0.1.6 | [clipeditor.knl](dist/clipeditor.knl) |

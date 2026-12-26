@@ -1,4 +1,4 @@
-"""Exercise Keyvel with the stock 3.4 beta 25 Keyboard Area input functions."""
+"""Exercise Keyvel with the stock 3.4 beta 27 Keyboard Area input functions."""
 from pathlib import Path
 import os,subprocess,tempfile
 sdk=Path(os.environ['KENNEL'])/'synth_sdk'
@@ -23,23 +23,31 @@ static void event(int c,int down,int shift){
 }
 void tap(int c,int sh){event(c,1,sh);event(c,0,sh);}
 int main(){
- for(int t=1;t<=4;t++){
-  ka_tab=t;tap(2,1);assert(velocity_page==1&&!kn_kbarea_shown);
-  op1_input e={OP1_IN_KNOB,3,0,0,1024};
-  assert(inputv(&e));tap(6,0);
-  assert(!velocity_page&&kn_kbarea_shown==1);
-  for(int j=1;j<=4;j++){tap(5+j,0);assert(kn_kbarea_shown==j);}
-  tap(2,1);assert(!kn_kbarea_shown&&!velocity_page);
+ for(int t=1;t<=4;t++)for(int c=2;c<=3;c++)for(int j=6;j<=9;j++)
+ for(int sh=0;sh<2;sh++)for(int stage=0;stage<3;stage++){
+  ka_tab=t;event(c,1,1);
+  if(stage)show_velocity(pending);
+  if(stage==2)event(c,0,0);
+  if(stage){
+   assert(velocity_page==c-1&&!kn_kbarea_shown);
+   op1_input knob={OP1_IN_KNOB,3,0,0,1024};assert(inputv(&knob));
+  }
+  op1_input k={OP1_IN_KEY,j,1,sh,0};
+  assert(!inputv(&k)&&!ka_input_all(&k));
+  assert(!velocity_page&&!kn_kbarea_shown&&!pending&&!suspended);
+  if(stage!=2)event(c,0,0);
+  k.pressed=0;assert(!inputv(&k)&&!ka_input_all(&k));
+  show_velocity(pending);
+  assert(!velocity_page&&!kn_kbarea_shown&&ka_tab==t&&mode==c-2);
  }
  for(int c=2;c<=3;c++){
   tap(c,1);assert(velocity_page==c-1);
   tap(c,1);assert(!velocity_page&&!kn_kbarea_shown);
-  event(c,1,1);if(c==2)ka_rl=1;else ka_drl=1;
+  event(c,1,1);show_velocity(pending);assert(velocity_page==c-1&&!kn_kbarea_shown);if(c==2)ka_rl=1;else ka_drl=1;
   event(c,1,1);event(c,0,1);
   assert(!kn_kbarea_shown&&!velocity_page);
  }
- tap(3,1);tap(7,0);assert(!velocity_page&&!kn_kbarea_shown);
- puts("PASS Keyboard Area T1-T4, velocity toggles, queued reload and Drum T2 exit");
+ puts("PASS 192 native T-key handoffs, synth/drum, Shift, early exit, release, toggle and preset reload");
 }
 '''
 with tempfile.TemporaryDirectory() as tmp:

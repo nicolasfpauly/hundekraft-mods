@@ -190,6 +190,7 @@ static void kv_event(int id, int32_t arg)
 
 static void velocity_overlay(void *r,int32_t screen){
     (void)screen;
+    if(r)show_velocity(pending);
     if(r&&velocity_page&&VMODE==velocity_page-1&&!kn_kbarea_shown){
         kb_cover(r);vp_draw(0,16);
     }
