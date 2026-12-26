@@ -1,15 +1,33 @@
 # Hundekraft Mods
 
-OP-1 original · Hundekraft 3.4 beta 25 · NFP 4.9.0 · FX Presets 0.3.0 · test build
+OP-1 original · standard Hundekraft 3.4 beta 25 · experimental
 
-## Development branch · shared controls
+## Save and rename
 
-Source changes only. The downloads below are unchanged and do **not** include these changes. Build Library 0.3.1, Naming 0.4.1 and FX Presets 0.3.1 with the matching SDK. Use Gestures 0.2.0 for shared profiles. No hardware validation yet.
+Install the four matching files together in Qennel. Back up the previous plugins first and restart once. No firmware patch or profile selection is required.
 
-- Library reads the same optional gesture provider as Naming. The table below applies to editable clips, recordings and loops. With no provider, Library retains its own controls and Naming display settings.
-- Shift + green still duplicates clips and recordings. Green on tapes still opens snapshot or restore. Use Shift + orange to rename a tape snapshot and Shift + blue for reel info with profiles enabled.
-- Grid entry also accepts green. FX, LFO and sequence saves use the native completion tick like Library. Release after two seconds for the tick or keep holding for another second to rename. Naming leaves another plugin's popup label alone.
-- From the repository root run `python3 tests/feedback.py` for the standalone smoke test. Run `sh tests/run.sh` and `sh modules/library/tests/run.sh` with the matching SDK. Rebuild with `sh build.sh library`, `sh build.sh naming`, and `sh build.sh fxpresets`. Keep the shipped checksums separate from test builds.
+| File | Version | Role |
+| --- | --- | --- |
+| [gestures.knl](dist/gestures.knl) | 0.3.0 | One encoder layout |
+| [naming.knl](dist/naming.knl) | 0.5.0 | Synth and drum sounds, preset editing |
+| [fxpresets.knl](dist/fxpresets.knl) | 0.4.0 | FX, LFO, Endless and Finger presets |
+| [library.knl](dist/library.knl) | 0.4.0 | Clips and loops |
+
+Hold a sound key (1–8) in synth or drum mode, T3 on an effect, T4 on an LFO or SEQ on Endless or Finger. With Tape stopped, hold Tape over a clip or Shift + Lift with IN and OUT set for a loop.
+
+| Time held | Behaviour |
+| --- | --- |
+| Under 300 ms | Normal tap. A short Shift + Lift can cut audio. |
+| 300–999 ms | Save countdown. Release silently cancels. |
+| 1,000–1,999 ms | Release shows CANCELLED. |
+| 2,000 ms | Request a new save. The tick follows success. |
+| 3,000 ms | Open the saved entry for editing once ready. |
+
+**Rename** with green. Turn blue to move and green to change a letter. Press green to advance, white to backspace, Shift + white to clear, Shift + green to confirm, or orange to cancel editing. Cancelling the edit leaves the saved item intact. Hold orange on an editable row to delete. Shift + green on a clip or recording outside edit mode still duplicates it.
+
+**Hardware testing pending.** The stock sound-key path also requires HK's native save event after its free-space and bank checks. If it arrives late, keep holding until confirmation. The sound browser must select the verified folder and name before editing begins. If selection fails, rename the saved sound manually. Do not hold the synth or drum mode key with a sound key unless you intend to overwrite the source. Large audio writes can take longer than three seconds.
+
+The four files were built against the stock beta 25 source archive. Test on disposable material first. Run `python3 tests/stock.py` with KENNEL set to check plugin format, exports and relocation.
 
 ## Standalone modules
 
@@ -19,51 +37,13 @@ Original OP-1 · standard Hundekraft 3.4 beta 25. Pick individual files. No firm
 | --- | --- | --- |
 | [Keyvel](modules/keyvel) | v10 | [keyvel.knl](dist/keyvel.knl) |
 | [Expression](modules/expression) | v6 | [expression.knl](dist/expression.knl) |
-| [Library](modules/library) | 0.3.0 | [library.knl](dist/library.knl) |
+| [Library](modules/library) | 0.4.0 | [library.knl](dist/library.knl) |
 | [Clip Editor](modules/clipeditor) | 0.1.6 | [clipeditor.knl](dist/clipeditor.knl) |
 | [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
 
 For NFP 4.9.0 only, use the [alternate Clip Editor](dist/nfp/clipeditor.knl). Install only one variant. The independent [Transfer project](https://github.com/nicolasfpauly/transfer) still requires its firmware patch. Synths stay in their own repositories.
 
 Run `sh build.sh keyvel`, `expression`, `library`, `clipeditor`, `clipeditor-nfp` or `devices` with the SDK and toolchain below. Each module uses an isolated SDK copy to prevent its private headers from overriding another build. Verify published files with `shasum -a 256 -c SHA256SUMS` before rebuilding.
-
-## Save and rename
-
-Open an active effect and hold **T3**. At two seconds the OP-1 saves a new preset. Release to keep its name. Keep holding for another second to open the preset browser and start renaming with the selected profile.
-
-| Hold | Saves |
-| --- | --- |
-| T3 | Current effect |
-| T4 | Current LFO |
-| SEQ | Endless or Finger pattern |
-
-FX Presets checks the bank, type, name and row ID before handing the new preset to Naming. If the selection cannot be verified, the saved preset stays intact. Find it in the browser and use the rename control for your active profile.
-
-The three-second handoff has passed host simulations with a temporary SQLite database. It still needs a hardware test. The separate **Shift + green** save shortcut follows the display setting for naming on save.
-
-## Settings → Keys → Gestures
-
-Install the three matching builds together, then restart once. Pick a profile in Settings → Keys. The default is **HK**. Changes apply to the next browser interaction. If the requested Keys slot is taken, check the separate Gestures settings page.
-
-| User presets | STOCK | HK | NFP |
-| --- | --- | --- | --- |
-| Start rename | White | White | Green or Shift + green |
-| Editor | HK character grid | In place | In place |
-| Confirm | Grid controls | Orange | Shift + green |
-| Cancel | Grid controls | White | Orange |
-| Delete from browser | Hold Shift + white | Hold Shift + white | Hold orange |
-
-STOCK is a grid-style profile built on HK. These settings apply to preset browsers handled by Naming. See the development notes for Library shortcuts.
-
-### NFP
-
-Turn blue to move the cursor and green to change a letter. Press green to advance, duplicating the last character at the end of a name up to 12 characters. Try BAS → green → BASS → Shift + green.
-
-Turn orange left to trim the end, even when the cursor is elsewhere. Press white to backspace or Shift + white to clear.
-
-### Customise
-
-Edit [gestures.h](src/plugins/gestures/gestures.h) and run `./build.sh gestures` with the environment below. The other modules read the profile through the version 2 plugin link. Disable Gestures and restart to restore the previous NFP Naming shortcuts.
 
 ## Scale
 
@@ -99,11 +79,7 @@ To build Capture alone, use the stock beta 25 SDK and the environment variables 
 
 ## Install
 
-[fxpresets.knl](dist/fxpresets.knl) · [naming.knl](dist/naming.knl) · [scale.knl](dist/scale.knl) · [trigguard.knl](dist/trigguard.knl)
-
-For the three profiles, install [gestures.knl 0.2.0](dist/gestures.knl), Naming 0.4.0 and FX Presets 0.3.0. Scale and Trigger Guard are optional and unchanged. Start with a disposable user preset. Release the delete control early to cancel.
-
-These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded. Compatibility of the NFP preset and gesture builds with unmodified Hundekraft is unverified.
+Use the four downloads above for shared controls. [Scale](dist/scale.knl) and [Trigger Guard](dist/trigguard.knl) are optional. Disable legacy TapeEdit before using Library if both claim Shift + Tape.
 
 ## Build
 
@@ -113,7 +89,8 @@ Use the matching SDK and Blackfin toolchain. The source in `src/` is an overlay.
 export KENNEL=/path/to/ext/kennel
 export TC=/path/to/blackfin-toolchain
 export PYTHON=python3.14
-./build.sh
+for plugin in gestures naming fxpresets library; do sh build.sh "$plugin"; done
+python3 tests/stock.py
 shasum -a 256 -c SHA256SUMS
 sh tests/run.sh  # macOS host tests
 ```

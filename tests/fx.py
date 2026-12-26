@@ -43,11 +43,11 @@ void op1_toast_kind(int k,const char*name){}
 int kn_tapeview_holds_seq(void){return 0;}
 #include "plugins/gestures/gestures.h"
 static enum gesture_action testclick(int editing,unsigned knob,int sh){
- return PRESET==2?gesture_click(editing,knob,sh):preset_click(PRESET,editing,knob,sh);
+ return gesture_click(editing,knob,sh);
 }
 static const gesture_api_v2 hooks={sizeof hooks,2,testclick,0,0};
 static const void *op1_link_get(const char *s,int v,int bytes){return PRESET==3?0:&hooks;}
-#define EXPECTED (PRESET<2?61:60)
+#define EXPECTED 60
 static int queued,dirty,dispatches,wrong,entryindex=17,opens;
 int kn_kq_push(int c,int p){if(c==63)queued=1;else if(c==EXPECTED&&p)queued=2;else ntap++;return 1;}
 #define REFRESH_KEY 63
@@ -90,9 +90,9 @@ void up(void){kn_hold_key(key,0);key=ms=0;hold_service();hk.pass=0;}
 int rows(void){return sqlite3_total_changes(db);}
 void run(int code,int m,int scr,int k){
  int before=rows(),en=entry;
- down(code,m,scr);step(1000);assert(clockval==320&&!renaming);
+ down(code,m,scr);step(1000);assert(clockval==save_progress(1000,2000)&&!renaming);
  step(1999);assert(rows()==before);
- step(2000);assert(rows()==before+1&&renaming&&hn.k==k&&hn.id>=0);
+ step(2000);assert(rows()==before+1&&clockval==-2&&!renaming&&hn.k==k&&hn.id>=0);
  step(2999);assert(entry==en&&!nf_phase);step(3000);step(4000);assert(entry==en&&rows()==before+1);
  int beforeopen=opens;entryindex=17;visible=0;dirty=1;pump();pump();assert(opens==beforeopen&&mode_v==8);
  dirty=0;for(int j=0;j<10;j++)pump();
@@ -105,7 +105,7 @@ int main(void){
  for(int i=0;i<4;i++)assert(!kn_pk_load(i));
  run(8,0,8,0);run(9,0,24,1);run(21,7,0,2);side=1;run(21,1,0,3);side=0;
  int n=rows();
- down(8,0,8);step(1000);up();
+ down(8,0,8);step(300);assert(clockval==320);step(1000);up();assert(msg&&!strcmp(msg,"CANCELLED"));
  down(8,0,8);kn_hold_key(-1,1);step(2200);up();
  down(9,0,24);screen=0;step(1200);screen=24;step(2500);up();
  shift=1;down(8,0,8);shift=0;step(2100);up();

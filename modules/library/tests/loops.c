@@ -172,9 +172,19 @@ int main(void){
     counts[t]=2;clips[t][0]=(op1_tape_clip){0,4400};clips[t][1]=(op1_tape_clip){4800,10000};
     for(int i=0;i<10000;i++)if(i<4400||i>=4800)tracks[t][i]=100*(t+1)+i%50;
  }
+ head=100;
+ k(KEY_TAPE,1,0);host_cycles+=120000000;step();assert(clock_count==320);
+ host_cycles+=280000000;step();k(KEY_TAPE,0,0);step();assert(!file3&&!saved);
+ k(KEY_TAPE,1,0);host_cycles+=LP_HOLD;step();step();assert(file3&&saved);
+ host_cycles+=400000000;step();assert(lib.on&&lib.page==LP_RENAME&&lib.e[lib.sel].idx==3);
+ k(KEY_TAPE,0,0);rename_cancel();lib_direct_close();step();
+ saved=file3=0;head=0;
  assert(k(10,1,1));host_cycles+=LP_HOLD-1;assert(k(10,0,1));step();assert(!exists);
  hi=lo;arm_save();assert(!exists);hi=9321;
- host_cycles=0xfffffffeu;arm_save();assert(exists&&!tape_writes&&!active_files);
+ host_cycles=0xfffffffeu;assert(k(10,1,1));host_cycles+=LP_HOLD;step();
+ host_cycles+=400000000;step();assert(lib.on&&lib.page==LP_RENAME&&lib_source==SRC_LOOPS);
+ k(10,0,1);rename_cancel();lib_direct_close();step();
+ assert(exists&&!tape_writes&&!active_files);
  assert(lh.len==9221&&lh.bpm==1200&&lh.rows[0].start==0&&lh.rows[1].stop==9221);
  assert(k(KEY_TAPE,1,1));step();k(KEY_TAPE,0,0);step();
  assert(lib.on&&preview);op1_input turn={.type=OP1_IN_KNOB,.code=0,.delta=1024,.mode=2};

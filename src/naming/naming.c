@@ -121,9 +121,9 @@ static void *ip_obj;                            /* that object (0: not found, ou
 static uint32_t ip_sync;                        /* + 1 at every set of it (the frame after shows it) */
 static int32_t ip_mx, ip_my;                   /* that move, device px Q10 (the text matrix's translation) */
 
-static int nm_auto(void) { return op1_setting_value("naming", "save") == 1; }   /* NAME ON SAVE: 0 GRID (default, unknown), 1 AUTO */
+static int nm_auto(void) { return 1; }   /* NAME ON SAVE: 0 GRID (default, unknown), 1 AUTO */
 static volatile int nm_auto_wait;               /* AUTO: the held-back save waits for the next main loop pass (the core takes the defer after the event) */
-static int nm_style(void) { return op1_setting_value("naming", "style") == 1; }   /* 0 GRID (default, unknown), 1 IN PLACE */
+static int nm_style(void) { return 1; }   /* 0 GRID (default, unknown), 1 IN PLACE */
 
 static void ip_stop(void)
 {
@@ -592,9 +592,119 @@ static void nm_del_stop(int hide)
     nm_word = 0;                                /* after the popup went: no frame of SAVING */
 }
 
+/* HK only accepts a snapshot after its save event. Do not bypass its
+ * free-space or bank checks. Verify the new source before editing it. */
+#include "../plugins/gestures/save_hold.h"
+#include "../op1_keyfilter.h"
+enum { NS_IDLE, NS_DOWN, NS_READY, NS_WAIT, NS_SAVED, NS_BROWSER };
+static struct {
+    volatile int phase, key, released, elapsed, abort;
+    int kind, slot, gate, age, visible, old_valid;
+    op1_preset_ref old, saved;
+} ns;
+static int ns_equal(const char *a,const char *b){
+    for(int i=0;i<OP1_PRESET_TEXT;i++){
+        if(a[i]!=b[i])return 0;
+        if(!a[i])return 1;
+    }
+    return 0;
+}
+static void ns_input(const op1_input *e){
+    if(e->type!=OP1_IN_KEY)return;
+    if(ns.phase==NS_BROWSER){
+        if(e->pressed&&e->code!=ns.key&&e->code!=KEY_SHIFT)ns.abort=1;
+        return;
+    }
+    if(!e->pressed){
+        if(e->code==ns.key)ns.released=1;
+        return;
+    }
+    if(ns.phase){ns.abort=1;return;}
+    if(e->shift || e->mode<0 || e->mode>1 || op1_text_entry_open() ||
+       op1_mode_key_held(e->mode))return;
+    for(int i=0;i<8;i++)if(e->code==sound_key[i]){
+        ns.slot=i;ns.kind=e->mode;ns.key=e->code;
+        ns.elapsed=ns.abort=ns.released=ns.visible=ns.age=ns.gate=0;
+        ns.phase=NS_DOWN;return;
+    }
+}
+static void ns_stop(void){
+    if(ns.visible){op1_save_clock_show(ns.kind,ns.slot,-1);op1_save_clock_word(0);}
+    ns.visible=0;ns.phase=NS_IDLE;
+}
+static int ns_up, ns_shift_up;
+static void ns_tick(void){
+    if(ns_up){if(op1_key_push(ns_up,0))ns_up=0;return;}
+    if(ns_shift_up){if(op1_key_push(KEY_SHIFT,0))ns_shift_up=0;return;}
+    if(!ns.phase)return;
+    if(ns.abort&&ns.phase!=NS_READY){ns_stop();return;}
+    op1_preset_ref cur;
+    if(ns.phase==NS_BROWSER){
+        if(op1_preset_pick(&cur)==1 && cur.kind==ns.kind &&
+           ns_equal(cur.folder,ns.saved.folder)&&ns_equal(cur.name,ns.saved.name)){
+            ns_stop();
+            if(!ip_on&&!op1_text_entry_open()){ref_copy(&nm_ref,&cur);ip_start(&nm_ref);}
+        }else if(++ns.age>120){ns_stop();op1_toast("saved - rename later");}
+        return;
+    }
+    int ms=op1_key_held_ms(ns.key);
+    if(ms>ns.elapsed)ns.elapsed=ms;
+    if(ns.phase==NS_DOWN){
+        if(ns.released || (!ms&&ns.elapsed)){
+            int cancel=save_cancel(ns.elapsed,SAVE_DELAY());
+            ns_stop();
+            if(cancel)op1_toast("CANCELLED");
+            else if(ns.elapsed>=SAVE_DELAY())op1_toast("not saved");
+            return;
+        }
+        if(ms>=SAVE_SHOW_MS){
+            ns.visible=1;op1_save_clock_word(0);
+            op1_save_clock_show(ns.kind,ns.slot,save_progress(ms,SAVE_DELAY()));
+        }
+        if(ns.gate && ms>=SAVE_DELAY())ns.phase=NS_READY;
+        return;
+    }
+    if(ns.phase==NS_READY){
+        ns.old_valid=op1_preset_source(ns.kind,ns.slot,&ns.old)==1;
+        nm_prefill(ns.old_valid?ns.old.name:0);
+        if(op1_snapshot_save(ns.kind,ns.slot,nm_initial)){
+            ns_stop();op1_toast("not saved");return;
+        }
+        ns.phase=NS_WAIT;ns.age=0;return;
+    }
+    if(ns.phase==NS_WAIT){
+        if(op1_preset_source(ns.kind,ns.slot,&cur)!=1 || !cur.name[0] ||
+           (ns.old_valid && ns_equal(ns.old.name,cur.name)&&ns_equal(ns.old.folder,cur.folder))){
+            if(++ns.age>400){ns_stop();op1_toast("check save");}
+            return;
+        }
+        ref_copy(&ns.saved,&cur);
+        op1_save_clock_word("SAVED");op1_save_clock_show(ns.kind,ns.slot,0);
+        op1_save_clock_show(ns.kind,ns.slot,-2);ns.visible=0;ns.phase=NS_SAVED;
+    }
+    if(ns.phase!=NS_SAVED)return;
+    if(ns.elapsed<SAVE_DELAY()+SAVE_RENAME_MS){
+        if(!ms||ns.released)ns_stop();
+        return;
+    }
+    if(op1_text_entry_open()||op1_preset_source(ns.kind,ns.slot,&cur)!=1 ||
+       !ns_equal(cur.name,ns.saved.name)){ns_stop();return;}
+    ref_copy(&ns.saved,&cur); /* snapshot may have moved into its engine folder */
+    ns.phase=NS_BROWSER;ns.age=0;
+    if(!op1_key_push(KEY_SHIFT,1)){ns_stop();return;}
+    ns_shift_up=1;
+    if(!op1_key_push(ns.key,1)){ns_stop();return;}
+    ns_up=ns.key;
+    if(op1_key_push(ns_up,0)){
+        ns_up=0;if(op1_key_push(KEY_SHIFT,0))ns_shift_up=0;
+    }
+}
+
 static void nm_event(int id, int32_t arg)       /* main loop */
 {
-    if (id == OP1_EV_SERVICE) {                 /* the delete clock; the in-place edit ends when the browser is left */
+    if(id==OP1_EV_DISK || (id==OP1_EV_MODE && arg!=ns.kind && !(ns.phase==NS_BROWSER&&arg==MODE_BROWSER)))ns.abort=1;
+    if (id == OP1_EV_SERVICE) {
+        ns_tick();                 /* the delete clock; the in-place edit ends when the browser is left */
         if (nm_auto_wait) {                     /* NAME ON SAVE = AUTO: save under the grid's start name, no grid */
             nm_auto_wait = 0;
             nm_done(nm_initial, 1);
@@ -631,6 +741,13 @@ static void nm_event(int id, int32_t arg)       /* main loop */
         return;
     }
     op1_preset_ref src;
+    if(ns.phase==NS_DOWN && ns.kind==kind && ns.slot==slot){
+        op1_snapshot_defer();
+        if(ns.abort||ns.released){ns_stop();return;}
+        ns.gate=1;
+        if(op1_key_held_ms(ns.key)>=SAVE_DELAY())ns.phase=NS_READY;
+        return;
+    }
     nm_prefill(op1_preset_source(kind, slot, &src) >= 0 ? src.name : 0);
     nm_entry.title = "NAME";
     nm_kind = kind; nm_slot = slot;
@@ -646,6 +763,7 @@ static void nm_event(int id, int32_t arg)       /* main loop */
 static uint8_t green_down, profile_down;
 static int nm_input(const op1_input *in)       /* KeyHandler: the preset browser's white push */
 {
+    ns_input(in);
     unsigned knob = (unsigned)in->code - 0x3B;
     unsigned bit = in->type == OP1_IN_KEY && knob < 4 ? 1u << knob : 0;
     if (delete_bit && (in->mode!=MODE_BROWSER || in->type==OP1_IN_KNOB ||

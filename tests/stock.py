@@ -1,0 +1,18 @@
+"""Check the four files against the unmodified HK beta 25 SDK."""
+import os, re, sys
+from pathlib import Path
+kennel=Path(os.environ['KENNEL'])
+sdk=kennel/'synth_sdk'
+sys.path.insert(0,str(kennel/'tools/kennel'))
+import reloc
+api=int(re.search(r'^#define\s+OP1_PLUGIN_API\s+(\d+)',(sdk/'op1_plugin.h').read_text(),re.M)[1])
+exports=set(re.findall(r'\{\s*"(_\w+)"',(sdk/'kennel/kn_exports.c').read_text()))
+for name in ('gestures','naming','fxpresets','library'):
+    data=Path('dist',name+'.knl').read_bytes()
+    obj=reloc.parse(data,api)
+    imports=set(obj['imports'])
+    if imports-exports: raise ValueError((name,imports-exports))
+    addresses={n:0x1e00100+64*i for i,n in enumerate(sorted(imports))}
+    for base in (0x1000000,0x1400000):
+        reloc.relocate(obj,base,addresses)
+    print(name,api,len(data),len(imports),'imports checked')

@@ -41,6 +41,9 @@ int kn_fxp_name_ok(const char *s, int max)
     return 1;
 }
 
+#ifndef OP1_HOST
+__attribute__((optimize("O1")))
+#endif
 void kn_fxp_words(int plugin, const int16_t *rg, const int16_t *p, int16_t *w)
 {
     static const int16_t def[8][2] = { { 64, 14528 }, { 0, 24576 }, { 0, 22528 }, { 8192, 32767 }, { 0, 0 },
@@ -63,9 +66,10 @@ void kn_lfp_words(int feature, const int16_t *rg, const int16_t *p, int16_t *w)
         w[k] = (int16_t)(v < lo ? lo : v > hi ? hi : v);         /* R246's patch check asserts outside the row */
     }
 }
-#define HOLD_MS      2000
-#define HOLD_CLOCK   1000                                         /* the clock is drawn over the last second, 320 .. 0 */
-#define HOLD_NAME    1000                                         /* held on this long after the save: the letter grid, to rename it */
+#include "../plugins/gestures/save_hold.h"
+/* Fixed timing for every bank. */
+#define HOLD_MS SAVE_DELAY()
+#define HOLD_NAME SAVE_RENAME_MS
 /* Hold-to-save (arch/fx-presets.md): which kind a held key saves, 0 FX / 1 LFO / 2 sequencer (KN_PK_*), -1 none. code T3
  * 0x08 / T4 0x09 / SEQ 0x15; pre the mode before the press (synth 0 or drum 1 only), mode and screen now: T3 on an FX
  * page (screens 8..15), T4 on an LFO page (0x18..0x1E), both in the mode they were pressed in; SEQ in the sequencer
@@ -83,7 +87,7 @@ int kn_hold_target(int code, int pre, int mode, int screen)
 int kn_hold_step(int ms, int done, int saved_ms)
 {
     if (done == 1) return ms - saved_ms >= HOLD_NAME ? KN_HOLD_NAME : KN_HOLD_NONE;
-    if (done || ms < HOLD_MS - HOLD_CLOCK) return KN_HOLD_NONE;
+    if (done || ms < SAVE_SHOW_MS) return KN_HOLD_NONE;
     return ms >= HOLD_MS ? KN_HOLD_SAVE : KN_HOLD_CLOCK;
 }
 int kn_hk_key(kn_hk_t *s, int code, int pressed, int take, int (*replay)(int code))
@@ -501,7 +505,7 @@ static int pk_add_n(int k, const char *type, const char *name, const char *val, 
     if (old >= 0) {
         if (!replace) return KN_FXP_E_TAKEN;
         o = cat(cat(cat(cat(cat(sql, "UPDATE "), tbl[tb(k)]), " SET "), vcol[tb(k)]), "='");
-        char tail[24] = "' WHERE id=";
+        char tail[24]; cat(tail, "' WHERE id=");
         *put_i(tail + 11, old) = 0;
         if (run_val(o, tail)) return KN_FXP_E_DB;
         o = cat_q(cat(cat_where(cat(sql, "DELETE"), k), " AND type="), type);   /* a replace keeps one row */
@@ -811,7 +815,7 @@ static char sv_initial[13];
 static const char sv_charset[] = "abcdefghijklm" "nopqrstuvwxyz" "0123456789-_ ";   /* naming's grid */
 static void save_feedback(int kind,int status)
 {
-    op1_save_clock_word(0);
+    op1_save_clock_word(status?0:"SAVED");
     op1_save_clock_show(kind,-1,0);
     op1_save_clock_show(kind,-1,status ? -3 : -2);
     if(status)op1_toast(kn_fxp_reason(status));
@@ -875,7 +879,7 @@ int kn_fxp_save(int k, int pos, const char *row_type, int row_len)   /* KeyHandl
     sv_fill(k, pos, live, &f, &l);
     sv_initial[0] = 0;
     if (!scmp(last_type[k][pos], live)) scpy(sv_initial, last_name[k][pos], 12);   /* the preset loaded last, as naming's */
-    if (op1_setting_value("naming", "save") == 1) {                /* NAME ON SAVE = AUTO: no grid, the name it would have offered */
+    {                /* NAME ON SAVE = AUTO: no grid, the name it would have offered */
         char name[KN_FXP_NAME + 1];
         int r = kn_pk_auto_name(k, live, sv_initial, name) ? KN_FXP_E_DB : KN_FXP_OK;
         if (!r) {
@@ -1060,12 +1064,7 @@ static int hold_save(int k, int pos)                              /* 1 saved (hn
     if (!can) op1_toast_kind(OP1_TOAST_DONE, msg);
     return can;
 }
-static void hd_rename(int elapsed)
-{
-    op1_save_clock_word("RENAME");
-    op1_save_clock_show(hd_kind, -1, (HOLD_NAME - elapsed) * 320 / HOLD_NAME);
-    hd_clock = 1;
-}
+static int hd_elapsed;
 static void hold_service(void)
 {
     static const uint8_t keys[3] = { 0x08, 0x09, 0x15 };
@@ -1074,15 +1073,17 @@ static void hold_service(void)
     int code = 0, ms = 0;
     for (int i = 0; i < 3 && !code; i++) { ms = op1_key_held_ms(keys[i]); if (ms > 0) code = keys[i]; }
     if (!code || (tag & 255u)!=(unsigned)code) {
-        if(!code && hd_code && hd_done==1 && tag==seen_tag){
-            hd_done=2;hd_clock=0;save_feedback(hd_kind,0);
-        }else hd_hide();
+        int cancelled=!code && hd_code && !hd_done && hd_clock &&
+            tag==seen_tag && save_cancel(hd_elapsed,HOLD_MS);
+        hd_hide();
+        if(cancelled)op1_toast("CANCELLED");
         hd_code=0;return;
     }
     if (tag!=seen_tag) {
         hd_hide(); seen_tag=tag; hd_code=(uint8_t)code;
         hd_pre=(uint8_t)(tag>>8); hd_target_seen=0; hd_done=0;
     }
+    hd_elapsed=ms;
     if (SHIFT_DOWN() || kn_kbarea_shown || hd_pre==255) { hd_hide(); hd_done=2; return; }
     if (hd_turned && code != 0x15) { hd_hide(); hd_code = (uint8_t)code; hd_done = 2; return; }   /* the hold is a turn's shift key */
 
@@ -1090,7 +1091,7 @@ static void hold_service(void)
     if (k<0 && !hd_target_seen && mode==hd_pre && ms<500) return;
     if (k>=0) hd_target_seen=1;
     if (k >= 0 && hd_done == 1 && ms >= hd_saved_ms && ms - hd_saved_ms < HOLD_NAME) {
-        hd_rename(ms - hd_saved_ms);
+        /* Leave the saved tick visible until rename. */
         return;
     }
     if (k < 0 || hd_done) {
@@ -1121,15 +1122,16 @@ static void hold_service(void)
             kn_hold_target(code,hd_pre,CUR_MODE,CUR_SCREEN)!=k) {hd_hide();hd_done=2;return;}
         hd_hide();
         hd_done = hold_save(k >= KN_PK_SEQS ? KN_PK_SEQS + pos : k, k >= KN_PK_SEQS ? 0 : pos) ? 1 : 2;
-        const int now = op1_key_held_ms(code);                    /* Keep the original press as time reference. */
         hd_saved_ms = HOLD_MS;
-        if (hd_done == 1 && now >= HOLD_MS && tag==press_tag) hd_rename(0);
-        else if(hd_done==1) {hd_done=2;save_feedback(hd_kind,0);}
+        if(hd_done==1){
+            save_feedback(hd_kind,0);
+            if(tag!=press_tag || !op1_key_held_ms(code))hd_done=2;
+        }
         return;
     }
     if (step == KN_HOLD_CLOCK) {
         op1_save_clock_word(0);
-        op1_save_clock_show(hd_kind, -1, (HOLD_MS - ms) * 320 / HOLD_CLOCK);
+        op1_save_clock_show(hd_kind, -1, save_progress(ms,HOLD_MS));
         hd_clock = 1;
     }
 }

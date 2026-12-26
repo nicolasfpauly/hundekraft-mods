@@ -214,7 +214,7 @@ static void lib_save_prompt_range(int direct)
     for(int n=2;n<=LIB_MAX+1&&lib_taken(lib_suggest,-1);n++){
         lib_suggest[8]='-';lib_u(lib_suggest+9,n);
     }
-    if (op1_setting_value("naming", "save") == 1) lib_save_done(lib_suggest, 1);
+    if (direct || op1_setting_value("naming", "save") == 1) lib_save_done(lib_suggest, 1);
     else if (!lib_name_open("save clip", lib_suggest, lib_save_done)) lib_save_reset();
 }
 static void lib_save_prompt(void) { if(te.t==EDIT_TRACK)te_stop_key();lib_save_prompt_range(0); }
@@ -401,8 +401,8 @@ static int lib_input(int code, int pressed, int sh)
         else if(code==0x23)lib_pv_stop();
         else if(code==0x2f)lib_open_req(LC_CLOSE);
         else if(code==0x3b){lib_show_size=(lib_show_size+1)%3;op1_screen_redraw();}
-        else if(code==0x3e&&sh){if(item_pick())lib_open_req(LC_REN);}
-        else if(code==0x3e)red_press();
+        else if(!g&&code==0x3e&&sh){if(item_pick())lib_open_req(LC_REN);}
+        else if(code==0x3e&&!sh)red_press();
         else if(code==0x3d)lib_open_req(LC_RESET);
         return 1;
     }

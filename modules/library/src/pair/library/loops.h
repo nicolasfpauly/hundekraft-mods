@@ -4,7 +4,33 @@
 #define LP_ROOT "/yaffs2/user/loops"
 #define LP_END 0xf23fa0
 #define LP_BLOCK 4096
-#define LP_HOLD 320000000u
+#include "../../plugins/gestures/save_hold.h"
+#define LP_HOLD (SAVE_DELAY()*400000u)
+/* Input marks intent. SERVICE alone opens lists and shows completion. */
+static struct {
+    volatile int key, held, rename, cancel, hide, clip;
+    uint32_t start;
+    int saved, source;
+} longsave;
+static void ls_start(int key){
+    longsave.saved=longsave.rename=longsave.clip=0;
+    longsave.start=CYCLES();longsave.key=key;longsave.held=1;
+}
+static unsigned ls_ms(void){return (CYCLES()-longsave.start)/400000u;}
+static void ls_release(void){
+    unsigned ms=ls_ms();
+    longsave.held=0;
+    if(ms>=SAVE_DELAY()+SAVE_RENAME_MS)longsave.rename=1;
+    if(ms<SAVE_DELAY()){
+        longsave.cancel=save_cancel(ms,SAVE_DELAY());
+        longsave.hide=ms>=SAVE_SHOW_MS;
+    }
+}
+static void ls_done(int src,int idx){
+    op1_save_clock_word("SAVED");
+    op1_save_clock_show(0,-1,0);op1_save_clock_show(0,-1,-2);
+    longsave.source=src;longsave.saved=idx;
+}
 enum { LP_IDLE, LP_SAVE, LP_CHECK, LP_WRITE };
 typedef struct {
     uint32_t magic;
@@ -240,14 +266,14 @@ static void lp_finish(const char *error){
     if(!error&&!saving)lp.armed=0;
     lp.started=0;lp.state=LP_IDLE;lp.cancel=0;
     op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);
-    op1_toast(error?error:saving?"loop saved":"loop dropped");op1_screen_redraw();
+    if(saving&&!error)ls_done(SRC_LOOPS,lp.slot);else op1_toast(error?error:"loop dropped");op1_screen_redraw();
 }
 static void lp_service(void){
     if(lp.held){
         uint32_t elapsed=CYCLES()-lp.since;
         if(elapsed>=LP_HOLD){lp.swallow=1;lp.held=0;lp.request=LP_SAVE;}
-        else if(elapsed>40000000u){
-            op1_save_clock_word("LOOP");op1_save_clock_show(0,-1,320-elapsed/1000000u);
+        else if(elapsed>=SAVE_SHOW_MS*400000u){
+            op1_save_clock_word(0);op1_save_clock_show(0,-1,save_progress(elapsed/400000u,SAVE_DELAY()));
         }
     }
     if(!lp.state&&lp.request){
@@ -266,7 +292,7 @@ static void lp_service(void){
     }
     int n=lp_count(lp.pos),size=n*8,at=lp.base+lp.pos;
     int16_t *buf=lib_direct_rb;
-    op1_save_clock_word(lp.state==LP_SAVE?"SAVING":lp.state==LP_CHECK?"CHECK":"DROP");
+    op1_save_clock_word(lp.state==LP_SAVE?0:lp.state==LP_CHECK?"CHECK":"DROP");
     op1_save_clock_show(0,-1,320-(int)((unsigned)lp.pos/(1+lh.len/320)));
     if(lp.state==LP_SAVE){
         for(int t=0;t<4;t++)if(op1_tape_read(t,at,n,buf+t*n)!=n){lp_finish("read failed");return;}

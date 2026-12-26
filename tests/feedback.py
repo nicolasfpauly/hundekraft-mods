@@ -15,7 +15,7 @@ c=r'''
 #include "plugins/gestures/gestures.h"
 static int preset,cmd,del,eligible=1,closing,clockval,kind,redraw,word,err;
 static enum gesture_action click(int editing,unsigned knob,int sh){
- return preset==PROFILE_NFP?gesture_click(editing,knob,sh):preset_click(preset,editing,knob,sh);
+ return gesture_click(editing,knob,sh);
 }
 static enum gesture_action turn(unsigned n){return g_turn[n];}
 static gesture_api_v2 api={sizeof api,2,click,turn,gesture_apply};
@@ -44,16 +44,16 @@ c+=part(s,'static int lib_input(', '    if(lib_source==SRC_LOOPS){\n        if(c
 c+=part(f,'static void save_feedback','static void sv_done')
 c+=r'''
 int main(void){
- for(preset=0;preset<=2;preset++){
+ {
   cmd=del=0;lib.page=0;
-  int n=preset==PROFILE_NFP;
+  int n=1;
   assert(lib_input(n?60:61,1,0)&&cmd==LC_REN);
   assert(lib_input(n?62:61,1,!n)&&del==(n?62:61));
   lib.page=LP_RENAME;
   if(n){lib_ren_cursor=2;lib_input(60,1,0);assert(!strcmp(lib_edit_name,"abcc"));}
   lib_input(n?60:62,1,n);assert(cmd==LC_REN_COMMIT);
  }
- preset=PROFILE_NFP;lib.page=cmd=0;
+ preset=1;lib.page=cmd=0;
  assert(!lib_input(60,1,1)&&!cmd);
  lib_source=blue_cursor=SRC_TAPES;
  assert(!lib_input(60,1,0)&&!cmd);
@@ -61,7 +61,7 @@ int main(void){
  eligible=cmd=0;assert(lib_input(62,1,1)&&!cmd);
  preset=-1;assert(!lib_profile());
  assert(!lib_grid_key(60,0,0)&&!lib_grid_key(60,1,1)&&lib_grid_key(60,1,0));
- word=1;save_feedback(1,0);assert(!word&&kind==1&&clockval==-2&&!err);
+ word=1;save_feedback(1,0);assert(word&&kind==1&&clockval==-2&&!err);
  save_feedback(0,7);assert(kind==0&&clockval==-3&&err==7);
 }
 '''

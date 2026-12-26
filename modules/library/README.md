@@ -1,6 +1,6 @@
 # Library
 
-OP-1 original · Hundekraft 3.4 beta 25 · standard · 0.3.0 · experimental
+OP-1 original · Hundekraft 3.4 beta 25 · standard · 0.4.0 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse and audition the files.
 
@@ -12,12 +12,12 @@ Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape*
 
 ## Loops
 
-1. Stop Tape and set IN and OUT. Hold **Shift + Lift** for 800 ms until the save starts. Wait for **loop saved**. A shorter tap invokes the original Shift + Lift operation on release, which can cut audio from Tape.
+1. Stop Tape and set IN and OUT. Hold **Shift + Lift** for two seconds to save. Hold for three seconds to edit the saved loop after writing. Wait for the tick. A tap under 300 ms invokes the original Shift + Lift operation on release, which can cut audio from Tape.
 2. Open **Shift + Tape**, turn blue one step to **Loops** and turn green to browse. **Play** restarts the preview and **Stop** silences it. The four lanes repeat together.
 3. Toggle **T1–T4** to include or mute each lane. Filled numbers show the lanes you will lift. Press **Lift** to arm the selection and return to Tape.
 4. Locate an empty destination and press **Drop** with Tape stopped. The selected lanes return to their original track numbers. **Stop** on Tape cancels a pending selection. A successful Drop consumes it.
 
-Loops uses its own file-backed selection because the stock clipboard accepts a single track or all four. The normal clipboard is separate. A subsequent native Drop can paste its previous contents. Use **Shift + red press** to rename a loop or hold red for two seconds to delete it.
+Loops uses its own file-backed selection because the stock clipboard accepts a single track or all four. The normal clipboard is separate. A subsequent native Drop can paste its previous contents. With Gestures 0.3.0, press **green** to rename, **Shift + green** to confirm or **orange** to cancel. Hold orange for two seconds to delete it.
 
 The internal folder `/yaffs2/user/loops` holds up to 64 numbered `.loop` files, subject to free space. Each stores four 44.1 kHz mono 16-bit lanes, silence, relative clip boundaries, BPM and a CRC. Files use about 353 kB per second plus a header. The preview plays at the original speed. Drop leaves the destination tempo and loop points unchanged. No time stretching or USB folders.
 
@@ -39,7 +39,7 @@ Press the blue encoder to cycle between names, durations and file sizes.
 
 Select **Recording → + New**. Choose the source with Shift + Mic. Use Mic to switch the input on or off, then press REC and STOP. With Clip Editor installed, the new take opens for editing.
 
-To copy an existing clip from Tape, stop the head over the clip and hold Tape.
+To copy an existing clip from Tape, stop the head over the clip and hold Tape for two seconds. Hold for three seconds to edit the new entry.
 
 The screenshots above show the earlier 0.2.0 layout with example files with OG UI Rounded V5 on a 320 × 160 grid.
 
@@ -47,7 +47,7 @@ The screenshots above show the earlier 0.2.0 layout with example files with OG U
 
 [library.knl](../../dist/library.knl)
 
-Install only library.knl with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths. This version does not add USB DISK folders.
+Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths. This version does not add USB DISK folders.
 
 The standalone build passed host simulations with mocked device services and a beta 25 import and relocation check. Hardware verification is outstanding.
 

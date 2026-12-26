@@ -105,10 +105,7 @@ static void lib_service(void)
                    op1_setting_set(LIB_FEATURE, "cliplib.last", lib.idx); mark_added(lib.idx);lib_refresh(); }
             lib.job = LJ_NONE; lib_save_reset();
             if(ok){
-                /* Initialise the native popup at the terminal frame. No countdown. */
-                op1_save_clock_word(0);
-                op1_save_clock_show(0,-1,0);
-                op1_save_clock_show(0,-1,-2);
+                ls_done(0,lib.idx);
             }else {op1_save_clock_word(0);op1_save_clock_show(0,-1,-3);op1_toast("not saved");}
         }
         return;
@@ -133,6 +130,18 @@ static void lib_service(void)
 }
 static int input(const op1_input *in)
 {
+ if(in->type==OP1_IN_KNOB&&tape_held&&save_hold_armed){
+    longsave.held=0;longsave.hide=1;save_hold_armed=0;
+ }
+ if(in->type==OP1_IN_KEY&&longsave.held){
+    if(!in->pressed&&(in->code==longsave.key||(longsave.key==10&&in->code==KEY_SHIFT))){
+        if(longsave.key==KEY_TAPE&&save_hold_armed&&ls_ms()>=SAVE_DELAY())longsave.clip=1;
+        ls_release();
+    }else if(in->pressed&&in->code!=longsave.key){
+        longsave.held=longsave.rename=0;longsave.hide=1;
+        if(lp.held){lp.held=0;lp.swallow=1;}
+    }
+ }
  if(in->type==OP1_IN_KEY&&in->code==KEY_SHIFT)shift_held=in->pressed;
  if(in->type==OP1_IN_KEY&&in->code==KEY_TAPE&&!in->pressed)tape_held=save_hold_armed=0;
  if(in->type==OP1_IN_KEY&&in->code<64){
@@ -143,7 +152,7 @@ static int input(const op1_input *in)
         if(key==KEY_SHIFT)lp.swallow=1;
         lp.hide=1;
         if(CYCLES()-lp.since>=LP_HOLD)lp.request=LP_SAVE;
-        else if(in->mode==2&&!op1_tape_transport()&&!op1_tape_stefan()){
+        else if(key==0x0a&&CYCLES()-lp.since<SAVE_SHOW_MS*400000u&&in->mode==2&&!op1_tape_transport()&&!op1_tape_stefan()){
             KEY_DISPATCH(0x0a,1);KEY_DISPATCH(0x0a,0);
         }
         return key==0x0a;
@@ -183,7 +192,7 @@ static int input(const op1_input *in)
         if(code==0x0a)lp.armed=0;
         if((code==0x0a&&sh)||(code==0x0b&&lp.armed&&!sh)){
             if(op1_tape_transport()||op1_tape_stefan()){taken[code]=1;op1_toast("stop tape first");return 1;}
-            if(code==0x0a){lp.since=CYCLES();lp.held=1;}
+            if(code==0x0a){ls_start(10);lp.since=longsave.start;lp.held=1;}
             else {lp.request=LP_CHECK;taken[code]=1;}
             return 1;
         }
@@ -205,6 +214,7 @@ static int input(const op1_input *in)
         if (!in->pressed) {save_hold_armed = 0;tape_held=0;}
         if (in->pressed) save_hold_armed = !sh && !open && !direct && in->mode == 2 &&
             !lib.job && !lib_save_pending && op1_tape_transport() == OP1_TAPE_STOPPED && !op1_tape_stefan();
+        if(in->pressed&&save_hold_armed)ls_start(KEY_TAPE);
         if (in->pressed && in->mode == 2 && (sh || direct)) {
             taken[code] = 1;
             if (lib.job || lib.dropping || pend || te_busy()) { op1_toast("busy"); return 1; }
@@ -238,6 +248,18 @@ static int input(const op1_input *in)
 }
 static void service(void)
 {
+    if(longsave.hide){longsave.hide=0;op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);}
+    if(longsave.cancel){longsave.cancel=0;op1_toast("CANCELLED");}
+    if(longsave.held&&ls_ms()>=SAVE_DELAY()+SAVE_RENAME_MS)longsave.rename=1;
+    if(save_hold_armed&&tape_held&&longsave.held){
+        int ms=ls_ms();
+        if(ms>=SAVE_DELAY()){save_hold_armed=0;longsave.clip=1;}
+        else if(ms>=SAVE_SHOW_MS){op1_save_clock_word(0);op1_save_clock_show(0,-1,save_progress(ms,SAVE_DELAY()));}
+    }
+    if(longsave.clip){
+        longsave.clip=0;op1_save_clock_show(0,-1,-1);
+        lib_save_prompt_range(1);
+    }
     if(lp.hide){lp.hide=0;op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);}
     if(lp.held||lp.state||lp.request){lp_service();return;}
     if(rec.state)rec_service();
@@ -252,6 +274,18 @@ static void service(void)
         }
     }
     lib_service();
+    if(longsave.rename&&longsave.saved&&!lib.job&&!lib.on&&!local_busy()){
+        int id=longsave.saved;
+        longsave.rename=longsave.saved=0;
+        if(op1_tape_transport()||op1_tape_stefan()||!ensure_audio())return;
+        lib_prepare_list();lib_direct=1;lib_open_req(LC_LIST);lib_service();
+        if(!lib.on)return;
+        if(longsave.source==SRC_LOOPS){blue_cursor=SRC_LOOPS;lp_scan();}
+        for(int i=0;i<lib.n;i++)if(lib.e[i].idx==id){
+            lib.sel=i;if(item_pick())rename_start();return;
+        }
+        op1_toast("check saved item");
+    }
     if(opening_list&&!lib.on&&!req)opening_list=0;
  handoff();
 }
@@ -260,6 +294,8 @@ static void event(int id, int32_t arg)
 
  if(id==OP1_EV_DISK||id==OP1_EV_TAPE_SWITCH||(id==OP1_EV_MODE&&arg!=2)||
     (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
+    if(longsave.held)longsave.hide=1;
+    longsave.held=longsave.saved=longsave.rename=longsave.clip=0;
     if(lp.held){lp.held=0;lp.swallow=1;lp.hide=1;}
     if(lp.state||lp.request)lp.cancel=1;
     lp.armed=0;
@@ -282,11 +318,6 @@ static void event(int id, int32_t arg)
        (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED))){
         rec.state=R_EXIT;rec.error=4;rec_service();
     }
-    if (id == OP1_EV_KEY_HOLD && arg == KEY_TAPE && save_hold_armed && tape_held) {
-        save_hold_armed = 0;
-        lib_save_prompt_range(1);
-    }
-
     if (id == OP1_EV_SERVICE) {service();}
     if (id == OP1_EV_TRANSPORT && op1_tape_transport() != OP1_TAPE_STOPPED) { save_hold_armed = 0; lib_save_abort_direct(); }
     if (id == OP1_EV_TRANSPORT && lib_direct && op1_tape_transport() != OP1_TAPE_STOPPED) { lib_pv_stop(); if (!lib.job) lib_direct_close(); }

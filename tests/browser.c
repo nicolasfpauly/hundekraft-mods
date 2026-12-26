@@ -8,6 +8,9 @@
 #include "plugins/naming/naming_feature.c"
 #include "plugins/gestures/gestures.c"
 static const void *link_table;
+static int ms,slotSaved,delayed,source,bank,keys;
+int op1_key_held_ms(int code){return ms;}
+int op1_key_push(int code,int down){keys++;return 1;}
 static int saved, factory, grids, deleted, changed, preset;
 int op1_link_publish(const char *key,uint16_t v,const void *t,uint32_t s){
     assert(!strcmp(key,GESTURE_LINK)&&v==2&&s==sizeof api);link_table=t;return 0;
@@ -15,7 +18,7 @@ int op1_link_publish(const char *key,uint16_t v,const void *t,uint32_t s){
 const void *op1_link_get(const char *key,uint16_t v,uint32_t s){
     assert(!strcmp(key,GESTURE_LINK)&&v==2&&s==sizeof api);return link_table;
 }
-int op1_preset_pick(op1_preset_ref *p){memset(p,0,sizeof *p);strcpy(p->name,changed?"ALT":"BAS");return !factory;}
+int op1_preset_pick(op1_preset_ref *p){memset(p,0,sizeof *p);p->kind=bank;strcpy(p->folder,"engine");strcpy(p->name,changed?"ALT":"BAS");return !factory;}
 int op1_preset_rename(const op1_preset_ref *p,const char *s){assert(!strcmp(s,"bass"));++saved;return 0;}
 int op1_text_entry_open(void){return 0;}
 int op1_text_entry(const op1_text_entry_t*t){++grids;return 0;}
@@ -28,9 +31,9 @@ static void green(int sh){
     assert(nm_input(&in));in.pressed=0;assert(nm_input(&in));
 }
 int op1_preset_delete(const op1_preset_ref *r){++deleted;return 0;}
-void op1_snapshot_defer(void){}
-int op1_snapshot_save(int a,int b,const char *c){return 0;}
-int op1_preset_source(int a,int b,op1_preset_ref *c){return -1;}
+void op1_snapshot_defer(void){delayed++;}
+int op1_snapshot_save(int a,int b,const char *c){slotSaved++;source=1;return 0;}
+int op1_preset_source(int a,int b,op1_preset_ref *c){memset(c,0,sizeof *c);c->kind=a;strcpy(c->name,"BAS");strcpy(c->folder,"engine");return source?1:-1;}
 int op1_preset_overwrite(int a,int b){return -1;}
 int op1_save_clock(int*a,int*b){return 0;}
 void op1_save_clock_word(const char*w){}
@@ -42,17 +45,24 @@ static void press(int code,int down,int shift){
 static void tick(int n){while(n--)nm_event(OP1_EV_SERVICE,0);}
 int main(void){
     register_profile(OP1_EV_REGISTER,0);
-    preset=PROFILE_STOCK;
-    press(KEY_WHITE,1,0);assert(grids==1&&!ip_on);nm_done("",0);
-    preset=PROFILE_HK;
-    press(KEY_WHITE,1,0);press(KEY_WHITE,0,0);assert(ip_on);
-    press(KEY_RED,1,0);press(KEY_RED,0,0);assert(!ip_on&&!deleted);
-    press(KEY_WHITE,1,1);tick(100);press(KEY_WHITE,0,1);tick(500);assert(!deleted);
-    press(KEY_WHITE,1,1);tick(500);press(KEY_WHITE,0,1);assert(deleted==1);
-    preset=PROFILE_NFP;
-    press(KEY_RED,1,0);tick(100);press(KEY_RED,0,0);tick(500);assert(deleted==1);
-    press(KEY_RED,1,0);changed=1;tick(500);press(KEY_RED,0,0);assert(deleted==1);changed=0;
-    press(KEY_RED,1,0);tick(500);press(KEY_RED,0,0);assert(deleted==2);
+    for(bank=0;bank<2;bank++){
+        op1_input key={.type=OP1_IN_KEY,.code=0x2d,.mode=bank,.pressed=1};
+        source=0;ms=1;nm_input(&key);ms=1100;tick(1);
+        nm_event(OP1_EV_SAVE_HOLD,bank<<8);
+        assert(delayed==bank+1);ms=1999;tick(2);assert(slotSaved==bank);
+        ms=2000;tick(4);assert(slotSaved==bank+1&&!ip_on);
+        ms=3000;tick(3);assert(keys==4*(bank+1)&&ip_on);
+        press(KEY_RED,1,0);press(KEY_RED,0,0);assert(!ip_on);
+        key.pressed=0;nm_input(&key);ms=0;
+    }
+    bank=0;
+    op1_input k={.type=OP1_IN_KEY,.code=0x2d,.mode=0,.pressed=1};
+    ms=1000;nm_input(&k);tick(1);nm_event(OP1_EV_SAVE_HOLD,0);
+    k.pressed=0;ms=0;nm_input(&k);tick(4);
+    assert(ns.phase==NS_IDLE&&slotSaved==2);
+    press(KEY_RED,1,0);tick(100);press(KEY_RED,0,0);tick(500);assert(deleted==0);
+    press(KEY_RED,1,0);changed=1;tick(500);press(KEY_RED,0,0);assert(deleted==0);changed=0;
+    press(KEY_RED,1,0);tick(500);press(KEY_RED,0,0);assert(deleted==1);
     for(int sh=0;sh<=1;sh++){
         green(sh);assert(ip_on&&ip_cur==2);
         green(0);assert(ip_on&&!strcmp(ip_buf,"bass"));
