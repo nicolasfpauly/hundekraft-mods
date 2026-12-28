@@ -1,0 +1,9 @@
+{
+  "name": "offrecord",
+  "kind": "feature",
+  "version": "0.1.0",
+  "author": "Nicolas Franck Pauly",
+  "symbol": "FEATURE_offrecord",
+  "loadable": true,
+  "sources": ["offrecord.c"]
+}
