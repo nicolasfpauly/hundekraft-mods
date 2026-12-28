@@ -39,6 +39,14 @@ Use these three experimental builds together on stock HK 3.4 beta 27. In rename 
 
 [Capture 0.2.0](dist/capture.knl) · HK 3.4 beta 25. Open Capture in Qennel for stills, live preview and GIFs.
 
+### Notifications
+
+Use the centre popup for saves, sound edits and clip replacement. HK system messages such as plugin load failures stay at the bottom of the screen.
+
+[Notifications 0.1.1](dist/notifications.knl?raw=true) · [Controls and native popup API](src/plugins/notifications/README.md) · [Shared header](src/shared/notifications.h) · [Animated guide](https://nicolasfpauly.github.io/Qennel/knl/#notifications)
+
+Open Shift + Help, then press T4 until the demo appears. The demo is optional. It never writes a sound or a clip.
+
 ### Other plugins
 
 [KeyVel](https://github.com/nicolasfpauly/keyvel.knl) · [Expression](https://github.com/nicolasfpauly/expression.knl) · [Clip Editor](https://github.com/nicolasfpauly/clipeditor.knl) · [Jackpot](https://github.com/nicolasfpauly/jackpot.knl) · [Devices](modules/devices)
