@@ -52,7 +52,7 @@ sh modules/clipeditor/tests/run.sh
 sh tests/jackpot.sh
 ```
 
-[Checksums](SHA256SUMS) identify the shipped files. After changing SDKs, compare imports and settings, then test on hardware with backups. A matching build alone cannot establish hardware compatibility. The legacy NFP editor and Devices are outside the guide set.
+[Checksums](SHA256SUMS) identify the shipped files. After changing SDKs, compare imports and settings, then test on hardware with backups. A matching build alone cannot establish hardware compatibility. Transfer is the only project here with a dedicated firmware patch. Devices is outside the guide set.
 
 ## Credits and terms
 

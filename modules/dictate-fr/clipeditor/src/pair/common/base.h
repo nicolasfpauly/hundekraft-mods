@@ -120,10 +120,6 @@ static volatile uint8_t shift_held;
 #include "inbox.h"
 #ifndef OP1_HOST
 #define EXCHANGE_OUT
-#ifdef CLIPEDITOR_NFP
-extern int kn_nfp_register(int,void (*)(int,const kn_fat_dev_t*),int (*)(void));
-extern int kn_bank_busy(void);
-#endif
 #endif
 #include "exchange.h"
 #include "reel_disk.h"

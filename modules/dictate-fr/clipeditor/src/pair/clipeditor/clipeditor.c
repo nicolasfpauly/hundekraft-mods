@@ -10,9 +10,6 @@ static volatile int hold_copy;
 static int local_busy(void){
  return te.t>=0||edit_phase||direct_edit||hold_copy||lift_pending||lift_chord||req||lib.job||lib.cmd||lib_save_pending||lib.dropping||te_retiring;
 }
-#if defined(CLIPEDITOR_NFP) && !defined(OP1_HOST)
-static void no_disk(int in,const kn_fat_dev_t *d){(void)in;(void)d;}
-#endif
 static void edit_back(void);
 #include "save.h"
 #include "../common/neighbours.h"
@@ -319,9 +316,6 @@ static void ce_save_press(int copy){
 static int input(const op1_input *in)
 {
 
-#if defined(CLIPEDITOR_NFP) && !defined(OP1_HOST)
- if(kn_bank_busy())return 0;
-#endif
  if(in->type==OP1_IN_KEY&&in->code==KEY_SHIFT)shift_held=in->pressed;
  if(in->type==OP1_IN_KEY&&in->code==KEY_TAPE&&!in->pressed)tape_held=0;
  if(in->type==OP1_IN_KEY&&!in->pressed){
@@ -552,9 +546,6 @@ static void event(int id, int32_t arg)
  if(id==OP1_EV_REGISTER){published=op1_link_publish("clipeditor.ui",1,&api,sizeof api)==0;return;}
  if(id==OP1_EV_BOOT_DONE){dc_bind();
    bind_pair();
-#if defined(CLIPEDITOR_NFP) && !defined(OP1_HOST)
-   if(!library)kn_nfp_register(0,no_disk,local_busy);
-#endif
  }
  if(id==OP1_EV_SERVICE)service();
     if(id==OP1_EV_MODE||id==OP1_EV_DISK||id==OP1_EV_TAPE_SWITCH||id==OP1_EV_TAPE_EDIT||
