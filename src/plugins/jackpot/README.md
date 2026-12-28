@@ -4,9 +4,9 @@ An experimental LFO for the original OP-1 running standard Hundekraft 3.4 beta 2
 
 [Download the KNL](../../../dist/jackpot.knl) · [Animated host preview](../../../images/jackpot.gif)
 
-| Play | Hold Shift |
-| --- | --- |
-| ![Play](../../../images/jackpot.png) | ![Shift](../../../images/jackpot-shift.png) |
+[Current version](https://github.com/nicolasfpauly/jackpot.knl)
+
+![Play](../../../images/jackpot.png)
 
 ## Changes in 0.1.2
 
@@ -43,15 +43,3 @@ SYNTH or DRUM follows the instrument mode. ENV and FX operate on that instrument
 **Manual tape commands** are separate from continuous modulation. Select TAPE POS or BPM with green, set depth, then hold Shift and turn red one detent to apply one relative change. Each detent applies the current signed modulation, irrespective of turn direction. The maximum step is four seconds or 20 BPM. Locate suspends the loop. Tempo changes are saved with the tape. Recording blocks both commands. Avoid turning repeatedly unless multiple changes are intended.
 
 Battery, master FX, a second LFO, tape speed, track faders and pan are excluded. No firmware or Strip modification is included.
-
-## Build and checks
-
-Use the stock source archive for beta 27, Kennel commit 57f5b3dd28d0346c791a0c3fd9d8888552cab9b8. Set KENNEL to its absolute ext/kennel path, TC to the Blackfin toolchain root and PYTHON to Python 3.14. Run from the repository root.
-
-    sh build.sh jackpot
-    sh tests/jackpot.sh
-    sh tests/jackpot.sh preview
-
-The last command uses ImageMagick to regenerate the two PNGs and the scripted GIF. The sanitised host checks use simulated firmware calls and the actual wheel, rendering, controller and modulation code. They cover 10,000 draws, 28 inputs, mode restrictions, depth, transport guards, MIDI throttling, parameter routing and three panel layouts. Hardware loading, audio timing, coexistence with other consumers of HK's shared master listener, and preset save/reload still need an OP-1 test. Back up sounds before testing.
-
-Firmware bindings follow the SDK examples Heaven's Gates, Quad, Pinboard and the core mixer. See LICENSE and NOTICE at the repository root. The bitmap atlas uses the stock OP-1 R246 opfont.svg outlines.

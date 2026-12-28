@@ -1,115 +1,46 @@
 # Hundekraft Mods
 
-OP-1 original · standard Hundekraft 3.4 · experimental
+Plugins and shortcuts for the original OP-1.
 
-## Jackpot 0.1.2
+HK 3.4 · experimental
 
-[Download jackpot.knl](dist/jackpot.knl) · [Controls, supported routes and build instructions](src/plugins/jackpot/README.md)
+[Guide](https://nicolasfpauly.github.io/Qennel/knl/) · [Qennel](https://github.com/nicolasfpauly/Qennel)
 
-A four-reel modulation LFO for standard Hundekraft 3.4 beta 27. Select JACKPOT with Shift + T4. Push an encoder to roll one reel, or hold Shift and push one to roll all four.
+<img src="images/notes.png" alt="Scale settings" width="640">
 
-![Jackpot host preview at 320 × 160](images/jackpot.gif)
+## Controls
 
-## Save and rename
+### Save and rename
 
-Browser 0.6.0 replaces Naming 0.5.0. Remove naming.knl before installing browser.knl in Qennel. Both claim the same save and browser actions. Keep Gestures for the shared editing layout. Back up the previous plugins first and restart once. No firmware patch or profile selection is required.
+Use these beta 27 versions together. This set comes from [inline-rename-beta27](https://github.com/nicolasfpauly/hundekraft-mods/tree/inline-rename-beta27). The local dist folder contains earlier versions.
 
-| File | Version | Role |
+| Plugin | Version | Shortcut |
 | --- | --- | --- |
-| [gestures.knl](dist/gestures.knl) | 0.3.0 | One encoder layout |
-| [browser.knl](dist/browser.knl) | 0.6.0 | Synth preview, sound saves and preset editing |
-| [fxpresets.knl](dist/fxpresets.knl) | 0.4.0 | FX, LFO, Endless and Finger presets |
-| [library.knl](dist/library.knl) | 0.5.0 | Clips, loops and recordings with [USB DISK exchange](modules/library#usb-disk-exchange-in-050) |
+| [Browser](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/browser.knl) | 0.6.6 | Hold a sound key for 2 s to save or 3 s to rename |
+| [FX Presets](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/fxpresets.knl) | 0.4.2 | Hold T3, T4 or Seq on the relevant page |
+| [Gestures](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/gestures.knl) | 0.4.0 | Shift + green to edit or confirm, orange to cancel |
+| [Library](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/library.knl) | 0.5.6 | Shift + Tape to browse, hold Shift + Lift to save a loop |
 
-**Settings → Browser → Synth Preview** defaults to NO. Select YES to audition the synth preset after turning green. Browser waits 120 ms after selection and checks the active slot for a matching sound for up to one second from the turn. It plays C4 for 450 ms with MIDI send disabled. A new selection, playing a key or leaving the browser cancels the preview. This uses the current synth voice and its processing. Drums keep their usual behaviour.
+### Scale
 
-Hold a sound key (1–8) in synth or drum mode, T3 on an effect, T4 on an LFO or SEQ on Endless or Finger. With Tape stopped, hold Tape over a clip or Shift + Lift with IN and OUT set for a loop.
+[Scale v3](dist/scale.knl) · Settings → Notes. Choose a root, scale and mapping. The guide shows the modified Notes menu.
 
-| Time held | Behaviour |
-| --- | --- |
-| Under 300 ms | Normal tap. A short Shift + Lift can cut audio. |
-| 300–999 ms | Save countdown. Release silently cancels. |
-| 1,000–1,999 ms | Release shows CANCELLED. |
-| 2,000 ms | Request a new save. The tick follows success. |
-| 3,000 ms | Open the saved entry for editing once ready. |
+### Trigger Guard
 
-**Rename** with green. Turn blue to move and green to change a letter. Press green to advance, white to backspace, Shift + white to clear, Shift + green to confirm, or orange to cancel editing. Cancelling the edit leaves the saved item intact. Hold orange on an editable row to delete. Shift + green on a clip or recording outside edit mode still duplicates it.
+[Trigger Guard 2.0.1](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/trigguard.knl) · HK 3.4 beta 27. Choose Custom in Settings → Keys → Protected Keys. Stop Tape and press Shift + blue in Settings to edit the map. Orange exits.
 
-**Hardware testing pending.** The stock sound-key path also requires HK's native save event after its free-space and bank checks. If it arrives late, keep holding until confirmation. The sound browser must select the verified folder and name before editing begins. If selection fails, rename the saved sound manually. Do not hold the synth or drum mode key with a sound key unless you intend to overwrite the source. Large audio writes can take longer than three seconds.
+### Capture
 
-Browser and Library were built with the standard beta 27 SDK. Gestures and FX Presets retain their beta 25 builds. Test on disposable material first. Run `python3 tests/stock.py` with KENNEL set to check plugin format, exports and relocation.
+[Capture 0.2.0](dist/capture.knl) · HK 3.4 beta 25. Open Capture in Qennel for stills, live preview and GIFs.
 
-## Standalone modules
+### Other plugins
 
-Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware patch required for these five builds.
-
-| Module | Version | Download |
-| --- | --- | --- |
-| [Keyvel](modules/keyvel) | v14 · HK 3.4 beta 27 | [keyvel.knl](dist/keyvel.knl) |
-| [Expression](modules/expression) | v6 | [expression.knl](dist/expression.knl) |
-| [Library](modules/library) | 0.5.0 | [library.knl](dist/library.knl) |
-| [Clip Editor](modules/clipeditor) | 0.1.6 | [clipeditor.knl](dist/clipeditor.knl) |
-| [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
-
-[Transfer](https://github.com/nicolasfpauly/transfer.knl) requires its own patch.
-
-Run `sh build.sh keyvel`, `expression`, `library`, `clipeditor` or `devices` with the SDK and toolchain below. Each module uses an isolated SDK copy to prevent its private headers from overriding another build. Verify published files with `shasum -a 256 -c SHA256SUMS` before rebuilding.
-
-## Scale
-
-Choose a root and a scale in **Settings → Notes**. Mapping determines what happens when you play outside the scale. Try Snap for a first pass, then Mute to leave space for notes outside the scale.
-
-<br>
-
-<img src="images/notes.png" alt="Settings with D minor selected and mapping set to Mute" width="640">
-
-<br>
-
-This design capture shows the intended Notes layout. The firmware controls the grouping and order of settings.
-
-## Trigger Guard
-
-If a worn key plays twice, start with Per Note and increase the time window only until the double triggers disappear. All also filters rapid presses on neighbouring keys. Hold Release helps with intermittent key releases.
-
-The Trigger Guard binary is unchanged from the HK beta 25 reference.
-
-## Capture 0.2.0 · experimental
-
-[Download capture.knl](https://github.com/nicolasfpauly/hundekraft-mods/raw/main/dist/capture.knl) · [Source](src/plugins/capture) · [Host test](tests/capture.c)
-
-OP-1 original · HK 3.4 beta 25. Capture PNGs and GIFs in Qennel over USB MIDI.
-
-**Hardware status:** Qennel verified installation on an OP-1. The live test returned no signal. Streaming and GIF capture from the instrument remain unverified. The public Qennel 2.2.10 release lacks the live controls. They are in the experimental 2.3.0 build.
-
-1. Back up any previous version and install only [capture.knl](dist/capture.knl) for this test. Confirm on the instrument and restart.
-2. Connect over USB in normal mode and check that Capture is loaded. Open a synth screen.
-3. In Qennel 2.3.0, open **capture** and try **live**. Once frames arrive, use **record gif**, **stop recording** and **save gif**.
-
-To build Capture alone, use the stock beta 25 SDK and the environment variables below, then run `./build.sh capture`. To test the protocol without the SDK, run `cc tests/capture.c -o /tmp/test-capture && /tmp/test-capture` on a 64-bit host.
+[KeyVel](https://github.com/nicolasfpauly/keyvel.knl) · [Expression](https://github.com/nicolasfpauly/expression.knl) · [Clip Editor](https://github.com/nicolasfpauly/clipeditor.knl) · [Jackpot](https://github.com/nicolasfpauly/jackpot.knl) · [Devices](modules/devices)
 
 ## Install
 
-Use the four downloads above for shared controls. [Scale](dist/scale.knl) and [Trigger Guard](dist/trigguard.knl) are optional. Disable legacy TapeEdit before using Library if both claim Shift + Tape.
-
-<details>
-<summary>Build instructions</summary>
-
-## Build
-
-Use the matching SDK and Blackfin toolchain. The source in `src/` is an overlay. The script works on a temporary copy and writes the binaries to `dist/`.
-
-```sh
-export KENNEL=/path/to/ext/kennel
-export TC=/path/to/blackfin-toolchain
-export PYTHON=python3.14
-for plugin in gestures browser fxpresets library; do sh build.sh "$plugin"; done
-python3 tests/stock.py
-shasum -a 256 -c SHA256SUMS
-sh tests/run.sh  # macOS host tests
-```
-
-</details>
+Back up your sounds and Tape. Remove Naming before installing Browser. Disable legacy TapeEdit if it claims Shift + Tape. Review the queue in Qennel and restart once.
 
 ## Credits
 
-Nicolas Franck Pauly. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Nicolas Franck Pauly · Hundekraft · pcppcp (op1r) · [Licence](LICENSE) · [Notice](NOTICE)

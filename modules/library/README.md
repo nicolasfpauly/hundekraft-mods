@@ -1,14 +1,12 @@
 # Library
 
+[Current version](https://github.com/nicolasfpauly/library.knl) · Earlier version below
+
 OP-1 original · Hundekraft 3.4 beta 27 · standard · 0.5.0 · experimental
 
 Browse clips, recordings and samples without leaving Tape. Press **Shift + Tape** with the transport stopped. Turn blue to choose a source, then turn green to browse and audition the files.
 
-<br>
-
 <img src="https://raw.githubusercontent.com/nicolasfpauly/library/4804f53cbf8624bc7e00cdf709b951a11e987a0f/images/preview.png" alt="Library showing six clips with durations and Bass LP selected" width="640">
-
-<br>
 
 ## Loops
 
@@ -28,12 +26,6 @@ A capture is refused if a boundary would create a clip shorter than the firmware
 Press green to enter a folder. Press the scissors to open the selected file in [Clip Editor](https://github.com/nicolasfpauly/clipeditor). Press the scissors again to return to your selection.
 
 Press the blue encoder to cycle between names, durations and file sizes.
-
-<br>
-
-<img src="https://raw.githubusercontent.com/nicolasfpauly/library/4804f53cbf8624bc7e00cdf709b951a11e987a0f/images/size.png" alt="The same clip list showing file sizes" width="640">
-
-<br>
 
 ## Record directly
 
@@ -76,19 +68,6 @@ Green waits 60 ms for scrolling to settle before starting file playback. Play st
 Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. FX Presets is optional. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths.
 
 The standalone build passed host simulations with mocked device services and a beta 27 import and relocation check. Hardware verification is outstanding.
-
-## Build
-
-Use the matching SDK and Blackfin toolchain. The source in `src/` is an overlay. The script works on a temporary copy and writes library.knl to `dist/`.
-
-```sh
-export KENNEL=/path/to/ext/kennel
-export TC=/path/to/blackfin-toolchain
-export PYTHON=python3.14
-./build.sh
-shasum -a 256 -c SHA256SUMS
-sh tests/run.sh
-```
 
 ## Credits
 

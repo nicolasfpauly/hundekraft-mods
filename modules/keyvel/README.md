@@ -1,80 +1,30 @@
-# Keyvel
+# KeyVel
 
-OP-1 original · Hundekraft 3.4 beta 27 (standard) · v14
+Shape velocity on Synth and Drum.
 
-## One velocity layout for Synth and Drum
+v14 · HK 3.4 beta 27 · OP-1 original
 
-Tap **Shift + Synth** or **Shift + Drum**. The velocity page opens on the first frame, before release. With Curve off, the engine and FX symbols dim along with Target. Both pages use the same four controls, the same calibration and fixed sensitivity **8**. Each slot remembers its own choices.
+[Download keyvel.knl](../../dist/keyvel.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#keyvel)
 
-| Encoder | Synth | Drum |
-| --- | --- | --- |
-| Blue · Curve | OFF / SOFT / HARD | OFF / SOFT / HARD |
-| Green · Minimum | Lower limit | Lower limit |
-| White · Maximum | Upper limit | Upper limit |
-| Orange · Target | AMP / engine / FX | AMP / FX |
+<img src="https://github.com/nicolasfpauly/keyvel.knl/raw/main/images/soft.png" alt="Soft velocity curve" width="640">
 
-**Curve** is the only touch response control. OFF passes through the incoming velocity. SOFT lifts medium hits and HARD keeps them quieter. With limits of 1–127, a half-strength input gives 80 on SOFT and 48 on HARD. The fixed sensitivity sets how much force reaches full scale.
+## Controls
 
-<br>
+Press **Shift + Synth** or **Shift + Drum**. Each slot remembers its settings.
 
-<img src="https://raw.githubusercontent.com/nicolasfpauly/keyvel/306bea2890021ad3d17fa9ba2c20116a091fb9f3/images/soft.png" alt="Soft velocity curve with a range from 12 to 112 routed to amplitude" width="640">
+| Encoder | Action |
+| --- | --- |
+| Blue | Off, Soft or Hard |
+| Green | Minimum |
+| White | Maximum |
+| Orange | Click for amplitude, engine or FX. Turn to choose a parameter. |
 
-<br>
-
-## Send velocity to a parameter
-
-Press orange to move between amplitude, synth and effect. Turn orange to choose a destination. The blue icon identifies the engine and the dot matches the encoder that controls the selected parameter.
-
-<br>
-
-<img src="https://raw.githubusercontent.com/nicolasfpauly/keyvel/306bea2890021ad3d17fa9ba2c20116a091fb9f3/images/hard.png" alt="Hard velocity curve targeting the green parameter on an effect" width="640">
-
-<br>
-
-Try an active effect with a clearly audible parameter. Play softly and then harder. The temporary parameter change is released when you let go of the last held key. Some engines and linked parameters cannot be targeted.
-
-## Drum velocity
-
-Tap **Shift + Drum** and release. Blue chooses OFF, SOFT or HARD. Green and white set the minimum and maximum. Turn orange to select **AMP** or one of the four active drum FX parameters. Press orange to switch between AMP and the first FX target. FX modulation lasts until the last held key is released. It leaves amplitude at the incoming velocity.
-
-<img src="https://raw.githubusercontent.com/nicolasfpauly/keyvel/306bea2890021ad3d17fa9ba2c20116a091fb9f3/images/drum.png" alt="Drum velocity set to Soft, minimum 12, maximum 112 and target AMP" width="640">
-
-**Upgrading from v8** · Choke has moved to [Expression v6](https://github.com/nicolasfpauly/expression). Replace Keyvel first, then install Expression and restart. Existing v8 groups are read from their original settings. Do not run Keyvel v8 with Expression v6 because both would handle choke.
-
-Host previews use example settings and OG UI Rounded V5 on a 320 × 160 grid.
+Drum offers amplitude and FX. T1–T4 opens the corresponding instrument page. [Drum screen](https://github.com/nicolasfpauly/keyvel.knl/raw/main/images/drum.png)
 
 ## Install
 
-[keyvel.knl](../../dist/keyvel.knl)
-
-Replace any existing keyvel.knl with v14. T1–T4 close KeyVel and go straight to the corresponding instrument page. Shift combinations retain their usual instrument behaviour. Expression is optional.
-
-These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded.
-
-Built with the standard Hundekraft 3.4 beta 27 SDK. Test audio and gestures on the instrument.
-
-## Build
-
-Use the matching SDK and Blackfin toolchain. The source in `src/` is an overlay. The script works on a temporary copy and writes the binaries to `dist/`.
-
-```sh
-export KENNEL=/path/to/ext/kennel
-export TC=/path/to/blackfin-toolchain
-export PYTHON=python3.14
-./build.sh
-shasum -a 256 -c SHA256SUMS
-```
-
-## Host tests
-
-```sh
-cc -Isrc tests/route.c -o /tmp/keyvel-route && /tmp/keyvel-route
-cc -Isrc -I"$KENNEL/synth_sdk/plugins/keyvel" tests/velocity.c -o /tmp/keyvel-velocity && /tmp/keyvel-velocity
-python3 tests/standard.py
-```
+Replace the previous KeyVel plugin in Qennel and restart. Expression is optional.
 
 ## Credits
 
-Nicolas Franck Pauly. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-
-Imported from [keyvel at 306bea2](https://github.com/nicolasfpauly/keyvel/tree/306bea2890021ad3d17fa9ba2c20116a091fb9f3).
+Nicolas Franck Pauly · Hundekraft · [Licence](../../LICENSE) · [Notice](../../NOTICE)
