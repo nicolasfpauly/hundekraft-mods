@@ -8,7 +8,6 @@ static const uint8_t c_bg[4] = { 0x01, 0x01, 0x01, 255 }, c_white[4] = { 0xFF, 0
 #define YT 26
 #define YB 104
 #define YM 65
-static void ln(void *r, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, const uint8_t *c) { sf_line(r, x0, y0, x1, y1, w, c); }
 static char *put_u(char *p, uint32_t v, int digits) { char d[12]; int n = 0; do { d[n++] = (char)('0' + v % 10); v /= 10; } while (v || n < digits); while (n) *p++ = d[--n]; *p = 0; return p; }
 static char *put_s(char *p, const char *s) { while (*s) { char c = *s++; *p++ = c >= 'a' && c <= 'z' ? (char)(c - 32) : c; } *p = 0; return p; }
 static char *put_time(char *p, int32_t s)                         /* m:ss.cc */
@@ -16,13 +15,11 @@ static char *put_time(char *p, int32_t s)                         /* m:ss.cc */
     uint32_t cs = (uint32_t)((int64_t)s * 100 / 44100);
     p = put_u(p, cs / 6000, 1); *p++ = ':'; p = put_u(p, cs / 100 % 60, 2); *p++ = '.'; return put_u(p, cs % 100, 2);
 }
-static void txt(void *r, int x, int y, const char *s, const uint8_t *c) { sf_text(r, x << 10, y << 10, 0x600, s, 0x300, c); }
 static int32_t xq(int32_t s) {
     if(s<te.v0)return OP1_Q10(X0-1);
     if(s>te.v0+te.vlen)return OP1_Q10(X1+1);
     return OP1_Q10(X0)+(int32_t)(((int64_t)(s-te.v0)*COLS*1024)/te.vlen);
 }
-#include "assets/ear_native.h"
 static const uint8_t cl_blue[4] = {0x4d,0x9e,0xff,255}, cl_green[4] = {0x00,0xed,0x95,255},
     cl_sel[4] = {0x00,0x59,0x3a,255}, cl_dimblue[4] = {0x26,0x5e,0x6e,255},
     cl_dimgreen[4] = {0x16,0x6c,0x46,255}, cl_black[4] = {0,0,0,255};
@@ -93,14 +90,15 @@ static void cl_text(void *r,int x,int y,const char *str,int small,int right,int 
  * Separate fixed objects for each label: no per-frame constructors or allocation.
  * Host screenshots use our own existing atlas only, not the firmware font. */
 #ifndef OP1_HOST
-#define CL_TX_N 100
+// Three times/mode labels, five status labels per Shift state, name title and glyphs.
+#define CL_TX_N (14+LIB_NAME)
 static uint32_t cl_tx[CL_TX_N][OP1_TEXT_SIZE/4];
 static char cl_shown[CL_TX_N][20];
 static uint8_t cl_made[CL_TX_N];
 static void cl_native(void *r,int id,int x,int y,int sz,int right,const char *text,const uint8_t *fg,const uint8_t *bg,int maxw)
 {
     (void)bg;(void)maxw;
-    if(!text[0])return;
+    if((unsigned)id>=CL_TX_N||!text[0])return;
     if(!cl_made[id]){op1_text_ctor_a(cl_tx[id],OP1_Q10(x),y,sz,fg,right==3?1:right?2:0);cl_made[id]=1;}
     int i=0;while(text[i]&&i<19&&cl_shown[id][i]==text[i])i++;
     if(text[i]!=cl_shown[id][i]){op1_text_set(cl_tx[id],text);for(i=0;i<19&&text[i];i++)cl_shown[id][i]=text[i];cl_shown[id][i]=0;}
@@ -110,8 +108,6 @@ static void cl_native(void *r,int id,int x,int y,int sz,int right,const char *te
 static void cl_native(void*r,int id,int x,int y,int sz,int right,const char*text,const uint8_t*fg,const uint8_t*bg,int maxw)
 {(void)id;(void)sz;if(right==3){int n=0;while(text[n])n++;x-=n*3;right=0;}char upper[40];put_s(upper,text);cl_text(r,x,y,upper,1,right,maxw,fg,bg);}
 #endif
-// Stock text uses lower-case codes for capitals. Preserve case on disk.
-static char label_char(char c){return c>='A'&&c<='Z'?c+32:c;}
 // Native-panel coverage, Q4 positions. Values below 16 soften the stroke edges.
 static void contour_pixel(int x,int y,const uint8_t *ink,int coverage){
     if((unsigned)x>=(unsigned)cl_rows||(unsigned)y>=(unsigned)cl_cols)return;

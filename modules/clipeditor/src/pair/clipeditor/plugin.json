@@ -7,9 +7,10 @@
   ],
   "loadable": true,
   "author": "pcppcp (op1r), Hundekraft; direct browser prototype by nfpafk",
-  "version": "0.1.6",
+  "version": "0.3.16",
   "claims": [
     "key:tape:tape+scissors",
-    "key:tape:lift+scissors"
+    "key:tape:lift+scissors",
+    "key:tape:hold-lift"
   ]
 }

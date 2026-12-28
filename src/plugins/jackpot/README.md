@@ -1,4 +1,4 @@
-# Jackpot 0.1.2
+# Jackpot 0.1.3
 
 An experimental LFO for the original OP-1 running standard Hundekraft 3.4 beta 27. The module uses the MIDI LFO class, registers a JACKPOT row and stores its routing in the eight LFO words of the sound. It needs a free feature LFO slot. The core supports eight such types including bundled and bridged ones.
 
@@ -8,9 +8,13 @@ An experimental LFO for the original OP-1 running standard Hundekraft 3.4 beta 2
 
 ![Play](../../../images/jackpot.png)
 
+## Changes in 0.1.3
+
+The four columns stay fixed when Shift reveals the parameter names.
+
 ## Changes in 0.1.2
 
-The four reels use the original OP-1 glyphs at 90% of the previous height. Labels use up to four characters, including TLTX, TLTY, DCAY, SYNT, PTCH and STRP. The parameter and depth reels make room for longer values while Shift is held.
+The four reels use the original OP-1 glyphs at 90% of the previous height. Labels use up to four characters, including TLTX, TLTY, DCAY, SYNT, PTCH and STRP.
 
 The selected bank now samples modulation on HK’s 64-sample clock. STRP, SEQ and outgoing CC can follow a moving source without a key press. KEY and VELO still need a note. Instrument, pitch, envelope and effect changes are applied when the corresponding audio pass runs. A silent instrument stays silent. Tape locate and BPM changes remain manual.
 

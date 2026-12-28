@@ -57,7 +57,24 @@ static void frame(int width,int shift,int mask,int age,const char*file){
   int v=fb[(width-1-x)*256+y];fputc(v>>11<<3,f);fputc((v>>5&63)<<2,f);fputc((v&31)<<3,f);
  }fclose(f);
 }
+static void fixed_reels(void){
+ static uint16_t before[400*256];
+ for(int d=INST;d<=FX;d++){
+  words[1]=d;
+  for(int i=0;i<3;i++){
+   int width=(int[]){320,376,400}[i];
+   frame(width,0,0,0,NULL);memcpy(before,pixels,sizeof pixels);
+   frame(width,1,0,0,NULL);
+   for(int x=0;x<width;x++)if(x<px(180)||x>=px(242)){
+    int off=(width-1-x)*256;
+    assert(!memcmp(before+off,pixels+off,256*sizeof(uint16_t)));
+   }
+  }
+ }
+ words[1]=ENV;
+}
 int main(int argc,char**argv){
+ fixed_reels();
  host_clock_tm[3]=12;
  assert(valid(words)&&NS==28);
  frame(320,0,0,0,"play.ppm");frame(320,1,0,0,"shift.ppm");

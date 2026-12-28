@@ -8,7 +8,6 @@
  * dup mode (red = copies x1..x16 / fill, T1 ok, T4 cancel). */
 #include "te.h"
 
-static int16_t lib_direct_rb[2*TE_STEP];
 static te_state te = { .t = -1 };
 static te_span cl[64]; static int ncl;
 static int32_t rd_blk = -2; static const int16_t *rd_p;           /* the buffer last found (one search per 16 k samples) */                           /* the track's clips inside the window */

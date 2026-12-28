@@ -1,6 +1,6 @@
 {
   "name": "browser",
-  "version": "0.6.0",
+  "version": "0.6.6",
   "kind": "feature",
   "cold": true,
   "symbol": "FEATURE_browser",
@@ -19,9 +19,9 @@
   "settings": [
     {
       "id": "preview",
-      "label": "SYNTH PREVIEW",
+      "label": "SYNTH AUDITION",
       "type": "choice",
-      "default": 0,
+      "default": 1,
       "choices": [
         {
           "label": "NO"
@@ -30,7 +30,22 @@
           "label": "YES"
         }
       ],
-      "help": "Play one note after selecting a synth preset."
+      "help": "Hear a note when scrolling through synth presets."
+    },
+    {
+      "id": "library",
+      "label": "LIBRARY AUDITION",
+      "type": "choice",
+      "default": 1,
+      "choices": [
+        {
+          "label": "NO"
+        },
+        {
+          "label": "YES"
+        }
+      ],
+      "help": "Hear Library items as you scroll. Play still works when off."
     }
   ]
 }

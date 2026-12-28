@@ -25,27 +25,16 @@ static void stroke(void*r,int x,int y,int u,int v,const uint8_t*c){
   for(int k=-1;k<=2;k++)ink_at(flat?a:b+k,flat?b+k:a,c,20-lt_distance(k*16-t));
  }
 }
-static void wheel(void*r,int x,int y,int rad,const uint8_t*c){
- (void)r;
- if(x < -rad-2||x>321+rad)return;
- int rr=panel_pos(rad);x=panel_pos(x);y=panel_pos(y);
- for(int i=-rr-1;i<=rr+1;i++)for(int j=-rr-1;j<=rr+1;j++){
-  int d=i*i+j*j;
-  int a=21-lt_distance(d-rr*rr)*8/rr;
-  if(d<=4)a=clampi(28-6*d,0,15);
-  ink_at(x+i,y+j,c,a);
- }
-}
 // Heights are in sixteenths of a native pixel. Only read resident audio.
 // Outside the cache interpolate neighbouring peak centres for narrow bins.
 static int wave_peak(int k){
- if(te_retiring||te_building||te.npk<1||!te.pk||!te.pk_lo)return 0;
+ if(te_retiring||te_building||te.npk<1||!te.pk)return 0;
  k=clampi(k,0,te.npk-1);
- return te.pk[k]>-te.pk_lo[k]?te.pk[k]:-te.pk_lo[k];
+ return te.pk[k];
 }
-static int wave_y(int lo,int hi,int detail){
+static int wave_y(int lo,int hi,int *exact){
  if(hi<=lo||lo<0||hi>te.a1||te_retiring||te_building)return 0;
- int peak=0,sum=0,pos=lo;
+ int peak=0,pos=lo;
  if(te.rb&&te.job==TE_J_NONE&&hi-lo<=320){
   while(pos<hi){
    int base=pos&~(TE_STEP-1);
@@ -53,13 +42,14 @@ static int wave_y(int lo,int hi,int detail){
    if(!data)break;
    int end=hi<base+TE_STEP?hi:base+TE_STEP;
    for(;pos<end;pos++){
-    int v=data[pos-base];sum+=v;
-    if(lt_distance(v)>peak)peak=lt_distance(v);
+    int v=data[pos-base];
+    if(v>peak)peak=v;
    }
   }
  }
+ *exact=pos==hi;
  if(pos!=hi){
-  detail=0;
+  peak=0;
   if(te.npk>0&&hi-lo<TE_PK){
    int q=clampi((lo+hi)/2-TE_PK/2,0,te.a1-1),k=q/TE_PK,t=q%TE_PK;
    peak=(wave_peak(k)*(TE_PK-t)+wave_peak(k+1)*t)/TE_PK;
@@ -70,13 +60,8 @@ static int wave_y(int lo,int hi,int detail){
  int centre=(lo+hi)/2;
  int gain=centre>=te.s0&&centre<te.s1?(lt_env(centre)*lt.level)>>15:32768;
  peak=(peak*gain)>>15;
- int height=clampi(peak*2180/(peak+23900),0,79*16);
+ int height=clampi((peak*(79*16)+16384)>>15,0,79*16);
  int y=126*16-height;
- if(detail){
-  int signed_pcm=clampi(((sum/(hi-lo))*gain)>>15,-32768,32767);
-  int sample=86*16-((signed_pcm*36)>>11);
-  y+=(sample-y)*detail/256;
- }
  return (y*cl_rows+160)/320;
 }
 // Cache source-space heights, never playback position or ring-buffer slots.
@@ -95,48 +80,17 @@ static void wave_prepare(int span){
  wc.a=a;wc.b=b;wc.fi=lt.fi;wc.fo=lt.fo;wc.level=lt.level;wc.job=te.job;
  for(int i=0;i<512;i++)wc.tag[i]=-1;
 }
-static int wave_cached(int key,int lo,int hi,int detail){
+static int wave_cached(int key,int lo,int hi){
  int i=key&511;
  if(wc.tag[i]==key)return wc.height[i];
- int y=wave_y(lo,hi,detail);
- // Never retain an empty bucket during initial scan.
+ int exact=0;
+ int y=wave_y(lo,hi,&exact);
+ // Retry narrow bins when the PCM page arrives. Keep resolved heights on scroll.
  if(!te_retiring&&!te_building&&te.job==TE_J_NONE&&
-   (detail ? (te.rb&&rb_find(lo&~(TE_STEP-1))) : hi<=te.pk_done)){
+   hi<=te.pk_done&&(exact||hi-lo>320)){
   wc.height[i]=y;wc.tag[i]=key;
  }
  return y;
-}
-static void wave_detail(int first,int last,int mid,int span,int a,int b){
- int x0=panel_pos(first),x1=panel_pos(last),width=panel_pos(290);
- int points[3]={0},prev=0,y=0;
- int start=panel_pos(a<0?0:a>320?320:a),stop=panel_pos(b<0?0:b>320?320:b);
- int origin=(int)(((int64_t)mid*width+span/2)/span)-cl_rows/2;
- int key0=origin+x0-1;
- int64_t phase=(int64_t)key0*span;
- int sample=(int)(phase/width),rem=(int)(phase%width);
- if(rem<0){rem+=width;sample--;}
- for(int x=x0-1;x<=x1+2;x++){
-  int key=clampi(origin+x,0,te.a1*2);
-  int s=clampi(sample,0,te.a1-1);
-  rem+=span;if(rem>=width){rem-=width;sample++;}
-  points[0]=points[1];points[1]=points[2];
-  points[2]=wave_cached(key,s,s+1,256);
-  int u=x-1;
-  if(u<x0)continue;
-  int next=(points[0]+6*points[1]+points[2]+4)/8;
-  if(u==x0){prev=y=next;continue;}
-  int l=(prev+y)/2,h=(next+y)/2;
-  if(l>h){int t=l;l=h;h=t;}
-  if(y<l)l=y;
-  if(y>h)h=y;
-  const uint8_t *colour=u-1>=start&&u-1<=stop?c_blue:ghost;
-  int weight=17;
-  for(int i=(l-weight)>>4;i<=(h+weight)>>4;i++){
-   int d=i*16;
-   ink_at(u-1,i,colour,weight-(d<l?l-d:d>h?d-h:0));
-  }
-  prev=y;y=next;
- }
 }
 // A strip of sixteen physical columns is sufficient for a rounded 3px step.
 // Max coverage at joins avoids bright beads where straight lines meet arcs.
@@ -167,84 +121,136 @@ static void snake_flush(int x,int a,int b){
   ink_at(x,i+32,x>=a&&x<=b?c_blue:ghost,col[i]);col[i]=0;
  }
 }
-// One circular 180 degree turn per active cell. Adjacent cells
-// share a vertical tangent. Phase belongs to the clip, not the view.
-static void snake_turn(int x,int r,int centre,int sign){
+// Round the two corners of a single step. At 3 px spacing the
+// neighbours meet in a semicircle only when both changes are tall.
+static void wave_step(int x,int y,int v,int r){
  static const int16_t unit[]={0,50,98,142,181,213,237,251,256};
+ int dir=v>y?1:-1;
+ snake_line(x,y+dir*r,x,v-dir*r);
  for(int i=0;i<=8;i++){
-  int dx=(r*unit[i]+128)>>8;
-  int y=centre+sign*((r*unit[8-i]+128)>>8);
-  snake_dot(x+r-dx,y);
-  snake_dot(x+r+dx,y);
+  int dx=r-((r*unit[i]+128)>>8);
+  int dy=dir*(r-((r*unit[8-i]+128)>>8));
+  snake_dot(x-dx,y+dy);
+  snake_dot(x+dx,v-dy);
  }
 }
 static void wave_draw(int first,int last,int mid,int span,int a,int b){
  if(te_retiring||te_building||te.a1<=0)return;
  wave_prepare(span);
- if(span<=290){wave_detail(first,last,mid,span,a,b);return;}
+ if(span<1||last<=first)return;
  // Keep every 3 px interval anchored to clip zero. Round only the translation.
  int shift=(int)(((int64_t)mid*290*cl_rows+(int64_t)span*160)/((int64_t)span*320))-cl_rows/2;
  int k0=shift>0?(int)(((int64_t)shift*320/cl_rows)/6)*2:0;
  if(k0>=2)k0-=2;
  int x0=(int)(((int64_t)k0*3*cl_rows+160)/320)-shift,x1=panel_pos(last),flush=x0-2;
  int start=panel_pos(clampi(a,0,320)),end=panel_pos(clampi(b,0,320));
- int floor=(126*16*cl_rows+160)/320,top=panel_pos(47)*16;
- int join=0,started=0,prev=0,old=0,from=0;
+ int old=0,from=0;
  for(int k=k0;;k++){
   int x=k*3;
   int at=(int)(((int64_t)x*cl_rows+10)/20)-shift*16;
   int lo=(int)((int64_t)x*span/290);
-  int lastcell=lo>=te.a1;
-  int y=old;
-  if(!lastcell){
-   int hi=clampi((int)((int64_t)(x+3)*span/290),lo+1,te.a1);
-   y=wave_cached(k,lo,hi,0);
-  }else at=x1*16;
-  if(k==k0){prev=old=y;from=at;continue;}
-  if(at<=from)break;
-  int r=(at-from)/2;
-  int sign=(k&1)?-1:1;
-  // Put neighbouring arc centres on opposite sides of their shared
-  // midpoint. This preserves a monotone envelope without flat steps.
-  int centre=old;
-  if((prev-old)*sign>0)centre=(old+prev)/2;
-  if(((old+y)/2-centre)*sign>0)centre=(old+y)/2;
-  centre=clampi(centre,top+r,floor-r);
-  int silent=old>=floor-1;
-  if(silent)centre=floor;
-  if(started)snake_line(from,join,from,centre);
-  if(silent)snake_line(from,centre,at,centre);
-  else snake_turn(from,r,centre,sign);
-  join=centre;started=1;
+  if(lo>=te.a1){
+   if(k>k0&&from<x1*16)snake_line(from,old,x1*16,old);
+   break;
+  }
+  int hi=clampi((int)((int64_t)(x+3)*span/290),lo+1,te.a1);
+  int y=wave_cached(k,lo,hi);
+  if(k==k0){old=y;from=at;continue;}
+  int r=lt_distance(old-y)/2;
+  int limit=(3*cl_rows+20)/40;
+  if(r>limit)r=limit;
+  if(r>at-from)r=at-from;
+  if(from<at-r)snake_line(from,old,at-r,old);
+  if(old!=y)wave_step(at,old,y,r);
+  from=at+r;old=y;
   while(flush<(at>>4)-2)snake_flush(flush++,start,end);
-  prev=old;old=y;from=at;
-  if(lastcell||at>(x1+5)*16)break;
+  if(at>(x1+5)*16)break;
  }
  while(flush<=x1+12)snake_flush(flush++,start,end);
 }
 static int lt_x(int pos,int mid,int span){return 160+(int)(((int64_t)(pos-mid)*290)/span);}
 #include "assets/transport.h"
 static void lt_transport(void){
- const uint16_t *const *set=cl_rows==320?panels320:cl_rows==376?panels376:panels400;
+ const uint8_t *const *set=cl_rows==320?panels320:cl_rows==376?panels376:panels400;
+ const uint16_t *palette=cl_rows==320?palette320:cl_rows==376?palette376:palette400;
  for(int i=0;i<3;i++){
   if((i==1&&!lt.loop)||(i==2&&!lt.metro))continue;
-  const uint16_t *p=set[i==2?2+((lt.clock/lt.beat)&1):i];
-  for(;p[1];p+=2){
-   int x=p[0]>>6,y=p[0]&63;
-   if(y<cl_cols)cl_fb[(cl_rows-1-x)*256+y]=p[1];
+  const uint8_t *p=set[i==2?2+((lt.clock/lt.beat)&1):i];
+  while(*p){
+   int count=p[0],pos=p[1]+(p[2]<<8);
+   p+=3;
+   int x=pos>>6,y=pos&63;
+   if(x<cl_rows&&y+count<=cl_cols){
+    uint16_t *dst=cl_fb+(cl_rows-1-x)*256+y;
+    for(int k=0;k<count;k++)dst[k]=palette[p[k]];
+   }
+   p+=count;
   }
  }
 }
-static void speed_label(int alpha){
+// Positions refer to the upper-right corner of the waveform bed.
+static void lt_measure_text(char *out,int samples,int bpm10,int bars){
+ int unit=bars?105840000:44100;
+ int64_t scaled=(int64_t)samples*(bars?bpm10:1);
+ if(unit<=0){out[0]=0;return;}
+ if(bars&&samples>0){
+  int parts=(int)((scaled+unit/32)/(unit/16));
+  int64_t delta=scaled-(int64_t)parts*(unit/16);
+  if(parts&&delta>=-bpm10&&delta<=bpm10){
+   if(parts==1){lib_cat(out,"1/16 bar");return;}
+   if(parts==2){lib_cat(out,"1/8 bar");return;}
+   if(parts==4){lib_cat(out,"1/4 bar");return;}
+   if(parts==8){lib_cat(out,"1/2 bar");return;}
+   if(parts==12){lib_cat(out,"3/4 bar");return;}
+   if(parts%16==0){
+    char *p=put_u(out,parts/16,1);
+    lib_cat(p,parts==16?" bar":" bars");return;
+   }
+  }
+ }
+ int v=(int)((scaled*100+unit/2)/unit);
+  char *p=put_u(out,v/100,1);*p++='.';p=put_u(p,v%100,2);
+ lib_cat(p,bars?" bars":"s");
+}
+#include "stretch.h"
+static void lt_badge(void){
+ int x0=panel_pos(240),y0=panel_pos(48),w=panel_pos(299)-x0,h=panel_pos(64)-y0;
+ const uint8_t *px=badge_px;
+ for(int y=0;y<h;y++){
+  int row=((2*y+1)*8/h)*59;
+  for(int x=0;x<w;x++){
+   int v=px[row+(2*x+1)*59/(2*w)];
+   if(v)cl_fb[(cl_rows-1-x0-x)*256+y0+y]=badge_rgb[v];
+  }
+ }
+}
+#include "readout.h"
+static void info_text(char *text){
+ if(!lt.stretch)lt_measure_text(text,lt_length(),lt.bpm10,0);
+ else{
+  int v=(lt.rate*100+32768)>>16;
+  char *p=text;*p++='x';p=put_u(p,v/100,1);*p++='.';put_u(p,v%100,2);
+ }
+}
+static void lt_readout(void *r){
+ (void)r;
+ if(lt.stretch)lt_badge();
+ int alpha=info_alpha;
  if(!alpha)return;
- const uint8_t (*glyph)[321]=cl_rows==320?speed320:cl_rows==376?speed376:speed400;
- int v=(lt.rate*100+32768)>>16,ids[]={lt.stretch?12:11,v/100,10,v/10%10,v%10};
- int x=panel_pos(268),y=panel_pos(49);
- for(int j=0;j<5;j++){
-  const uint8_t *g=glyph[ids[j]];
-  for(int k=0;k<320;k++)if(g[k+1])
-   ink_at(x+(k&15)-1,y+(k>>4),c_white,(g[k+1]*alpha+127)/255);
-  x+=g[0]+(j<3);
+ char text[20],label[20];info_text(text);put_s(label,text);
+ int x=lt.stretch?219:276,n=0;
+ while(label[n])x-=digits[digit_index(label[n++])].advance;
+ for(int i=0;i<n;i++){
+  const cl_glyph *g=&digits[digit_index(label[i])];
+  int small=label[i]=='S'||label[i]=='X';
+  for(int v=small?3:0;v<g->h;v++)for(int u=0;u<g->w;u++){
+   int row=small?(v-3)*g->h/(g->h-3):v;
+   int a=(coverage_digits[g->offset+row*g->w+u]*alpha+127)/255;
+   if(!a)continue;
+   for(int xx=panel_pos(x+u);xx<panel_pos(x+u+1);xx++)
+    for(int yy=panel_pos(50+v);yy<panel_pos(51+v);yy++)ink_at(xx,yy,c_white,a);
+  }
+  x+=g->advance;
  }
 }
 // Soft 2px tape-grey outline. Evaluate only the outer strips and corners.
@@ -282,39 +288,129 @@ static void scrub_ring(int sample){
     ink_at(i,j,c_blue,q);
  }
 }
+// The trim strokes use nearest-pixel projection, unlike filled rectangles.
+static void grid_tick(int x,int top,int width,const uint8_t *ink){
+ int start=panel_pos(x),bottom=panel_pos(144);
+ for(int u=0;u<width;u++)
+  for(int v=panel_pos(top);v<bottom;v++)ink_at(start+u,v,ink,15);
+}
+static void edge_draw(void *r,int mid,int span,int left,int right){
+ if(tape_src<0||!lt_length())return;
+ for(int side=0;side<2;side++){
+  const ce_edge *e=&edges[side];
+  if(e->b<=e->a)continue;
+  int l=lt_x(lt_source(e->a),mid,span),h=lt_x(lt_source(e->b),mid,span);
+  if(side&&l<right+3)l=right+3;
+  if(!side&&h>left-3)h=left-3;
+  if(l>=319||h<1||h<=l)continue;
+  clip_bed(clampi(l,-20,319),clampi(h,0,340));
+  int bin=e->bin;
+  if(!bin)continue;
+  int last=-1,prev=0;
+  for(int x=clampi(l+2,0,319);x<=h-2&&x<320;x+=3){
+   int t=lt_time(mid+(int)((int64_t)(x-160)*span/290));
+   int d=side?t-e->a:e->b-1-t;
+   int k=d/bin;
+   if(d<0||d>=e->done||(unsigned)k>=EDGE_N)continue;
+   int peak=e->pk[k],y=125-clampi(peak*136/(peak+94),0,76);
+   if(last>=0)stroke(r,last,prev,x,y,ghost);
+   last=x;prev=y;
+  }
+ }
+}
+// Original duration on the Tape ruler. Clip the dashes, not the corners.
+static void reference_end(int edge,int radius,int dir){
+ if(edge < -radius||edge>320+radius)return;
+ int top=panel_pos(42),bottom=panel_pos(130),rad=panel_pos(radius);
+ int end=panel_pos(edge);
+ for(int y=top+rad;y<=bottom-rad;y++){
+  int d=y-top-rad;
+  if(bottom-rad-y<d)d=bottom-rad-y;
+  if((d+1)%6>=3)ink_at(end,y,c_white,7);
+ }
+ if(rad)for(int dx=-1;dx<=rad;dx++)for(int dy=-1;dy<=rad;dy++){
+  int x=rad-dx,y=rad-dy;
+  int a=7-lt_distance(x*x+y*y-rad*rad)*7/(2*rad);
+  if(a<=0)continue;
+  if(rad>=6&&((x>=2&&x<=3)||(y>=2&&y<=3)))continue;
+  ink_at(end+dir*dx,top+dy,c_white,a);
+  ink_at(end+dir*dx,bottom-dy,c_white,a);
+ }
+
+}
+static void reference_box(int left,int right,int a,int b){
+ if(right<=left||right<0||left>319||(a==left&&b==right))return;
+ int radius=clampi((right-left)/2,0,7);
+ int top=panel_pos(42),bottom=panel_pos(130);
+ for(int x=clampi(left+radius,0,320);x<right-radius&&x<320;x++){
+  if(x>=a&&x<=b)continue;
+  int along=x<a?x-left-radius+1:right-radius-x;
+  if((along-1)%6<3)continue;
+  for(int u=panel_pos(x);u<panel_pos(x+1);u++){
+   ink_at(u,top,c_white,7);ink_at(u,bottom,c_white,7);
+  }
+ }
+ if(left!=a)reference_end(left,radius,1);
+ if(right!=b)reference_end(right,radius,-1);
+}
 static void lt_draw(void*r){
- if(!lt.rate||!lt.beat||!te.a1)return;
- int mid=lt.focus==1?te.s0:lt.focus==2?te.s1:te.head;
- int span=lt_span();
- // Pin the view at the clip edges so the full width remains useful.
- mid=span>=te.a1?te.a1/2:clampi(mid,span/2,te.a1-span/2);
+ if(!lt.rate||!lt.beat||!te.a1||!lt_length())return;
+ int focus=lt.focus==1?te.s0:lt.focus==2?te.s1:te.head;
+ int window=lt_span(),span=wave_span(window);
+ if(window<1)window=1;
+ int mid=window>=te.a1?te.a1/2:clampi(focus,window/2,te.a1-window/2);
+ // In both modes, keep the ruler anchored and move the audio relative to it.
+ // Pan only as needed to follow the head or the handle being edited.
+ if(lt_length()){
+  int at=lt_time(focus),margin=(int)(((int64_t)window*128+289)/290);
+  if(window<te.a1)mid=clampi(at,window/2,te.a1-window/2);
+  mid=clampi(mid,at-margin,at+margin);
+  if(lt.view_lock&&!te.play&&lt.view_mid!=-2147483647){
+   int locked=lt_source(lt.view_mid);
+   if(locked+span/2>0&&locked-span/2<te.a1)mid=lt.view_mid;
+  }
+  lt.view_mid=mid;
+  mid=lt_source(mid);
+ }
+ if(lt.pin&&lt.pin_zoom==lt.zoom&&(lt.pin_focus==focus||(lt.pin==2&&lt.green_down))){
+  mid=lt.pin_mid;
+  lt.view_mid=lt_time(mid);
+ }
+ else lt.pin=0;
+ lt.frame_mid=mid;lt.frame_span=span;lt.frame_focus=focus;
  int cursor=lt_x(te.head,mid,span);
  int left=lt_x(0,mid,span),right=lt_x(te.a1,mid,span);
- int a=lt_x(te.s0,mid,span),b=lt_x(te.s1,mid,span);
- int flash=lt.flash&&(uint32_t)((CYCLES()|1)-lt.flash)<100000000u;
+ int in0=te.s0,out0=te.s1;
+ // Round the original duration once, so scrolling cannot change its width.
+ int origin=lt_x(0,lt.view_mid,window);
+ int original_end=origin+(int)(((int64_t)te.a1*290+window/2)/window);
+ int a=lt_x(in0,lt.view_mid,window),b=lt_x(in0+lt_length(),lt.view_mid,window);
+ if(in0+lt_length()==te.a1)b=original_end;
+ uint32_t age=(CYCLES()|1)-lt.flash;
+ int flash=lt.flash&&age<100000000u?4-(int)(age/25000000u):0;
  if(!flash)lt.flash=0;
  uint32_t h=0x18c00000u;
 
- int values[]={lt.grid,lt.speed_alpha,te.rb_at[0],te.rb_at[1],te.rb_at[2],te.rb_at[3],span,te.job,lt.blue,mid,te.head,te.s0,te.s1,lt.fi,lt.fo,lt.level,lt.rate,lt.stretch,lt.metro,lt.loop,lt.reverse,lt.beat,lt.clock/2048,flash,shift_held,te.pk_done,lt.focus};
+ ce_ruler ruler=ce_begin();
+ union {float f;int i;} key={ruler.step};
+ int values[]={origin,original_end,a,b,lt.snap,info_alpha,edge_seq,ce_mark_count,key.i,lt.magnetic,lt.duration,lt.grid,lt.bpm10,lt_origin(),te.rb_at[0],te.rb_at[1],te.rb_at[2],te.rb_at[3],span,te.job,lt.blue,mid,te.head,te.s0,te.s1,lt.fi,lt.fo,lt.level,lt.rate,lt.stretch,lt.metro,lt.loop,lt.reverse,lt.beat,lt.clock/2048,flash,shift_held,te.pk_done,lt.focus};
  for(unsigned i=0;i<sizeof values/sizeof *values;i++)h=h*33+values[i];
  op1_screen_hash(0,h);
  cl_rect(r,0,0,320,160,cl_black);
  lt_transport();
- char text[20],*q;
- if(te.gain_db2){
-  int v=lt_distance(te.gain_db2);text[0]=te.gain_db2>0?'+':'-';
-  q=put_u(text+1,v/2,1);*q++='.';put_u(q,(v%2)*5,1);lib_cat(q,"dB");
-  cl_native(r,27,227,1,11,1,text,c_red,cl_black,70);
- }
  if(lt.reverse){stroke(r,25,2,20,6,c_white);stroke(r,20,6,25,10,c_white);}
- clip_bed(left,right);
+ edge_draw(r,mid,span,left,right);
+ clip_bed(a,b);
+
  wave_draw(clampi(left,0,319),clampi(right,0,319),mid,span,a,b);
  for(int i=0;i<2;i++){
   int x=i?b:a,side=i?-1:1;
   const uint8_t*c=i?c_red:c_blue;
   if(x>=0&&x<320){stroke(r,x,47,x,126,c);stroke(r,x,47,x+side*7,47,c);}
-  if(shift_held){
-   int f=lt_x(i?te.s1-lt.fo:te.s0+lt.fi,mid,span);
+  int fade=i?lt.fo:lt.fi;
+  if(shift_held&&fade>0){
+   int f=lt_x(i?out0-fade:in0+fade,mid,span);
+   if(lt_distance(f-x)<2)continue;
    c=i?c_white:c_green;
    if(f!=x&&(f>=0||x>=0)&&(f<320||x<320)){
     int lo=clampi(x<f?x:f,0,319),hi=clampi(x>f?x:f,0,319);
@@ -328,33 +424,67 @@ static void lt_draw(void*r){
    }
    if(f>=0&&f<320&&f!=x){
     for(int y=58;y<126;y+=5)cl_rect(r,f,y,1,2,ghost);
-    wheel(r,f,47,5,c);
+
    }
   }
  }
- speed_label(lt.speed_alpha);
+
  stroke(r,160,33,160,41,c_blue);
  if(cursor>=0&&cursor<320)stroke(r,cursor,42,cursor,134,c_blue);
  
- if(flash)wheel(r,lt_x(lt.snap,mid,span),49,8,c_white);
+
  if(shift_held)for(int i=0;i<te.non;i++){
   if(te.on[i]<mid-span||te.on[i]>mid+span)continue;
   cl_rect(r,lt_x(te.on[i],mid,span),127,2,2,c_grey);
  }
- // Project each beat independently to prevent cumulative pixel drift.
- int step=lt_grid_step(),bar=lt.grid==3?1:4<<lt.grid;
- int firstBeat=(mid-te.s0-span)/step-1;
- for(int j=firstBeat;;j++){
-  int x=lt_x(te.s0+j*step,mid,span);
+ // Thin subdivisions only when they fall on the same pixels.
+ int base=lt_origin(),bar=1<<lt.grid,stride=1;
+ int t0=lt_time(mid-(int)((int64_t)span*56/100)),t1=lt_time(mid+(int)((int64_t)span*56/100));
+ int first=lt_index(clampi(base+t0,0,tape_src>=0?0xf28000:0x3fffffff));
+ while((int64_t)lt_mark(stride)*290<lt_time(span)-lt_time(0))stride*=2;
+ first=first>4?first-4:0;
+ first-=first%stride;
+ // The graphics thread alone owns this checkpoint. Replay the native
+ // additions only when scrolling beyond it or changing tempo/division.
+ static ce_ruler checkpoint;
+ if(ruler.step&&checkpoint.step==ruler.step&&checkpoint.index<=first)ruler=checkpoint;
+ if(ruler.step){ce_tick(&ruler,first);checkpoint=ruler;}
+ if(tape_src<0&&t0<0)first=-(lt_index(-t0)/stride+1)*stride;
+ for(int j=first;;j+=stride){
+  int t=(j<0?-lt_mark(-j):ce_tick(&ruler,j))-base;
+  if(t>t1||(tape_src>=0&&t>0xf28000-base))break;
+  int pos=lt_source(t);
+  int x=lt_x(pos,mid,span);
   if(x>=320)break;
-  if(x>=0)cl_rect(r,x,j%bar?138:134,j%bar?1:2,j%bar?6:10,x>=a&&x<=b?c_white:c_grey);
+  if(x>=0)grid_tick(x,j%bar?138:134,j%bar?1:2,pos>=te.s0&&pos<=te.s1?c_white:c_grey);
  }
- int err=lt_length()%lt.beat;
- if(err<=1||err>=lt.beat-1)wheel(r,b,138,3,c_green);
+ reference_box(origin,original_end,a,b);
+ for(int i=0;i<ce_mark_count;i++){
+  int x=lt_x(lt_source(ce_marks[i]-base),mid,span);
+  if(x<15||x>305)continue;
+  for(int v=panel_pos(42);v<panel_pos(130);v++)ink_at(panel_pos(x),v,c_white,4);
+  stroke(r,x-3,35,x,40,c_green);stroke(r,x,40,x+3,35,c_green);
+ }
+ // Preserve the tick itself. Brackets contract towards the snapped line.
+ if(flash){
+  int t=lt_time(lt.snap),x=lt_x(lt.snap,mid,span);
+  int tick=lt_nearest(t);
+  if((lt_distance(tick-t)<=2||(next_length()&&lt.snap==te.s1&&lt_length()==next_start))&&x>=0&&x<320){
+   int d=flash+2;
+   grid_tick(x-1,131,3,c_white);
+   for(int side=-1;side<=1;side+=2){
+    int u=x+side*d;
+    stroke(r,u+side*2,134,u,137,c_green);
+    stroke(r,u,137,u+side*2,140,c_green);
+   }
+  }
+ }
+
  cl_rect(r,15,150,290,2,rail);
  int start=(int)((int64_t)te.s0*290/te.a1),stop=(int)((int64_t)te.s1*290/te.a1);
  cl_rect(r,15+start,150,stop-start,2,c_green);
  scrub_ring(te.head);
+ lt_readout(r);
  if(te.job==TE_J_SCAN){
   cl_rect(r,15,156,290,2,rail);
   cl_rect(r,15,156,(int)((int64_t)te.pk_done*290/te.a1),2,c_white);

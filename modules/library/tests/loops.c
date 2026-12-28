@@ -36,7 +36,10 @@ int op1_tape_stefan(void){return 0;}
 int op1_tape_track(void){return selected_track;}
 int32_t op1_tape_pos_get(void){return head;}
 int op1_tape_current(void){return tape_id;}
-int32_t op1_setting_value(const char*f,const char*k){return !strcmp(k,"style")?style:name_auto;}
+static int audition;
+int32_t op1_setting_value(const char*f,const char*k){
+ if(!strcmp(f,"browser")){assert(!strcmp(k,"library"));return audition;}
+ return !strcmp(k,"style")?style:name_auto;}
 
 static int32_t lo=100,hi=9321;
 static int16_t tracks[4][32768];
@@ -169,6 +172,12 @@ static void arm_save(void){
  assert(k(10,1,1));host_cycles+=LP_HOLD;step();assert(k(10,0,1));step();
 }
 int main(void){
+ static const op1_feature_t browser={.name="browser"};
+ static const uint32_t marker[]={8,2};
+ assert(lib_audition_enabled());
+ kn_link_begin(&browser);
+ assert(!op1_link_publish("browser.audition",2,marker,sizeof marker));
+ kn_link_end();
  kn_link_begin(&FEATURE_library);event(OP1_EV_REGISTER,0);kn_link_end();kn_link_freeze();assert(disk_callback==library_disk);event(OP1_EV_BOOT_DONE,0);
  for(int t=0;t<4;t++){
     counts[t]=2;clips[t][0]=(op1_tape_clip){0,4400};clips[t][1]=(op1_tape_clip){4800,10000};
@@ -191,7 +200,14 @@ int main(void){
  assert(k(KEY_TAPE,1,1));step();k(KEY_TAPE,0,0);step();
  assert(lib.on&&preview);op1_input turn={.type=OP1_IN_KNOB,.code=0,.delta=1024,.mode=2};
  input(&turn);step();assert(lib_source==SRC_LOOPS&&lib.n==1);
- turn.code=1;host_cycles=0xffffff00u;input(&turn);step();assert(lib_due&&!lib.pv);
+ assert(!lib_audition_enabled());
+ turn.code=1;input(&turn);host_cycles+=LIB_SETTLE;step();
+ assert(!lib_due&&!lib.pv);
+ for(int i=1;i<=3;i++){tap(0x3b);assert(lib_show_size==i%3&&!lib.pv&&!audition);}
+ tap(0x22);assert(lib.pv);tap(0x23);assert(!lib.pv);
+ audition=1;
+ assert(lib_audition_enabled());
+ host_cycles=0xffffff00u;input(&turn);step();assert(lib_due&&!lib.pv);
  host_cycles+=LIB_SETTLE-1;input(&turn);step();assert(!lib.pv);
  host_cycles++;step();assert(lib.pv&&!lib_due);
  input(&turn);assert(!lib_due&&lib.pv&&!lib.pv_new);
@@ -205,8 +221,36 @@ int main(void){
     step();
  }
  tap(7);tap(9);assert(lp.mask==5);tap(0x22);preview(l,r);assert(l[0]==100);
+ for(int t=0;t<4;t++){
+    host_cycles=0xffffff00u;assert(k(6+t,1,0));host_cycles+=LP_SOLO_DELAY-1;step();
+    assert(lp_audible()==5);host_cycles++;step();
+    assert(lp_audible()==(1<<t)&&lp.mask==5);
+    for(int panel=0;panel<3;panel++){
+        cl_host_rows=(int[]){320,376,400}[panel];cl_host_cols=cl_host_rows/2;
+        int side=(int[]){14,17,18}[panel];
+        lib_draw(NULL);
+        /* Identical audible tracks must have identical pixels in solo and mute. */
+        static uint16_t expected[400*256];
+        memcpy(expected,cl_host_frame,sizeof expected);
+        lp_keys_draw(0,1u<<t,0);
+        assert(memcmp(expected,cl_host_frame,sizeof expected)==0);
+        for(int a=0;a<4;a++){
+            int x=((2560+157*a)*cl_host_rows+1600)/3200;
+            int y=(cl_yedge[8]+cl_yedge[27]-side)/2;
+            uint16_t *px=cl_host_frame+(cl_host_rows-1-x)*256+y;
+            assert((px[0]==cl_565(cl_green))==(a==t));
+            assert(px[-1]==cl_565(cl_sel)&&px[side]==cl_565(cl_sel));
+            assert(px[256]==cl_565(cl_sel)&&px[-256*side]==cl_565(cl_sel));
+        }
+    }
+    int p=lo+lib.pv_pos;preview(l,r);assert(l[0]==tracks[t][p]/4);
+    assert(k(6+t,0,0));step();assert(lp_audible()==5&&lp.mask==5);
+ }
+ puts("PASS temporary solo T1-T4, audio, timing, wrap, Lift selection");
  tap(6);tap(8);tap(10);assert(!lp.armed&&lib.on);
- tap(6);tap(8);tap(10);assert(!lib.on&&lp.armed&&lp.channels==5&&!active_files);
+ tap(6);tap(8);assert(k(7,1,0));host_cycles+=LP_SOLO_DELAY;step();
+ assert(lp_audible()==2);tap(10);assert(!lib.on&&lp.armed&&lp.channels==5&&!active_files);
+ assert(!lp_down&&!lp_solo);assert(k(7,0,0));assert(lp.channels==5);
  head=100;tap(11);assert(!tape_writes);
  head=LP_END-1;tap(11);assert(!tape_writes);
  head=12000;tracks[0][head+5000]=1;tap(11);assert(!tape_writes);tracks[0][head+5000]=0;

@@ -4,7 +4,7 @@ Plugins and shortcuts for the original OP-1.
 
 HK 3.4 · experimental
 
-[Guide](https://nicolasfpauly.github.io/Qennel/knl/) · [Qennel](https://github.com/nicolasfpauly/Qennel)
+[Guide](https://nicolasfpauly.github.io/Qennel/knl/) · [Source index for HK developers](SOURCES.md) · [Qennel](https://github.com/nicolasfpauly/Qennel)
 
 <img src="images/notes.png" alt="Scale settings" width="640">
 
@@ -12,14 +12,14 @@ HK 3.4 · experimental
 
 ### Save and rename
 
-Use these beta 27 versions together. This set comes from [inline-rename-beta27](https://github.com/nicolasfpauly/hundekraft-mods/tree/inline-rename-beta27). The local dist folder contains earlier versions.
+Use these beta 27 versions together. The source, tests and downloads for this set are on the default branch.
 
 | Plugin | Version | Shortcut |
 | --- | --- | --- |
-| [Browser](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/browser.knl) | 0.6.6 | Hold a sound key for 2 s to save or 3 s to rename |
-| [FX Presets](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/fxpresets.knl) | 0.4.2 | Hold T3, T4 or Seq on the relevant page |
-| [Gestures](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/gestures.knl) | 0.4.0 | Shift + green to edit or confirm, orange to cancel |
-| [Library](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/library.knl) | 0.5.6 | Shift + Tape to browse, hold Shift + Lift to save a loop |
+| [Browser](dist/browser.knl?raw=true) | 0.6.6 | Hold a sound key for 2 s to save or 3 s to rename |
+| [FX Presets](dist/fxpresets.knl?raw=true) | 0.4.2 | Hold T3, T4 or Seq on the relevant page |
+| [Gestures](dist/gestures.knl?raw=true) | 0.4.0 | Shift + green to edit or confirm, orange to cancel |
+| [Library](dist/library.knl?raw=true) | 0.5.6 | Shift + Tape to browse, hold Shift + Lift to save a loop |
 
 ### Dictate FR
 
@@ -29,15 +29,15 @@ Use these three experimental builds together on stock HK 3.4 beta 27. In rename 
 
 ### Scale
 
-[Scale v3](dist/scale.knl) · Settings → Notes. Choose a root, scale and mapping. The guide shows the modified Notes menu.
+[Scale v3](dist/scale.knl?raw=true) · Settings → Notes. Choose a root, scale and mapping. This layout requires the modified Notes menu.
 
 ### Trigger Guard
 
-[Trigger Guard 2.0.1](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/trigguard.knl) · HK 3.4 beta 27. Choose Custom in Settings → Keys → Protected Keys. Stop Tape and press Shift + blue in Settings to edit the map. Orange exits.
+[Trigger Guard 2.0.1](dist/trigguard.knl?raw=true) · HK 3.4 beta 27. Choose Custom in Settings → Keys → Protected Keys. Stop Tape and press Shift + blue in Settings to edit the map. Orange exits.
 
 ### Capture
 
-[Capture 0.2.0](dist/capture.knl) · HK 3.4 beta 25. Open Capture in Qennel for stills, live preview and GIFs.
+[Capture 0.2.0](dist/capture.knl?raw=true) · HK 3.4 beta 25. Open Capture in Qennel for stills, live preview and GIFs.
 
 ### Notifications
 

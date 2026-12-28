@@ -10,8 +10,6 @@
 #include "../../op1_synth.h"
 #include "../../op1_feature.h"
 #include "../../op1_feature_tape.h"
-#define SF_SHARED
-#include "../../screens/stroke_font.h"
 #ifndef OP1_HOST
 #include "../../seq/seq_text.h"
 #endif
@@ -22,7 +20,8 @@
 #define KEY_DISPATCH ((void (*)(int, int))0x019B6C74)    /* KeyHandler::dispatch_key: the stock key, no filters */
 #define CYCLES() op1_cycles()
 #else
-#define KEY_DISPATCH(c, p) ((void)(c), (void)(p))
+static int host_lift_events;
+#define KEY_DISPATCH(c,p) ((void)((c)==0x0a?++host_lift_events:0))
 #define CYCLES() host_cycles
 static uint32_t host_cycles;
 #endif
@@ -30,7 +29,7 @@ static uint32_t host_cycles;
 #define KEY_SHIFT 0x26
 #define KEY_SCISSORS 0x0C
 
-/* Loop Tools is a read-only view; only Save Copy creates a file. */
+/* Loop Tools reads the source until an explicit commit. */
 #define EDIT_TRACK 4
 static int edit_fd=-1,edit_failed;
 static uint8_t hooked;
@@ -116,18 +115,7 @@ static void out_post(int16_t *l, int16_t *r);
 static volatile uint8_t shift_held;
 #include "loop.c"
 #include "pair.h"
-#include "inbox.h"
-#ifndef OP1_HOST
-#define EXCHANGE_OUT
-#ifdef CLIPEDITOR_NFP
-extern int kn_nfp_register(int,void (*)(int,const kn_fat_dev_t*),int (*)(void));
-extern int kn_bank_busy(void);
-#endif
-#endif
-#include "exchange.h"
-#include "reel_disk.h"
 #include "storage.h"
-#include "detach.h"
 #ifdef OP1_HOST
 static int disk_active_test;
 #define TE_USB_ACTIVE disk_active_test

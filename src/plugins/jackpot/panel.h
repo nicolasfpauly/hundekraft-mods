@@ -59,8 +59,8 @@ static int brightness(int dist){
 }
 static void paint(int pos,const int16_t*w,int shift,int mask,int age){
  int d=w[1],count=nparams(d,pos);
- const int compact[]={72,157,221,266},labels[]={72,146,211,274};
- const int *x=d<=FX&&!shift?compact:labels;
+ /* Fixed reel centres for icons, Shift labels and all destinations. */
+ static const int x[]={72,146,211,274};
  band();
  for(int i=0;i<4;i++){
   int offset=(mask&(1<<i))?travel(i,age,mask==15):0;
