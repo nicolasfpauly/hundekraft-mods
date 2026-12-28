@@ -45,7 +45,7 @@ The screenshots above show the earlier 0.2.0 layout with example files with OG U
 
 ## USB DISK exchange in 0.5.0
 
-On standard HK 3.4 beta 27, enter COM → DISK and wait for the OP-1 volume to appear. Library uses one official plugin disk slot. It does not require the NFP patch or an external USB drive.
+On standard HK 3.4 beta 27, enter COM → DISK and wait for the OP-1 volume to appear. Library uses one official plugin disk slot.
 
 | Folder | Export | Import |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Green waits 60 ms for scrolling to settle before starting file playback. Play st
 
 [library.knl](../../dist/library.knl)
 
-Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. Keep your normal FX Presets setup. Library needs neither FX Presets nor NFP. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths.
+Install library.knl and gestures.knl 0.3.0 with Qennel and restart. Keep a backup. Disable legacy TapeEdit if it owns Shift + Tape. FX Presets is optional. Scissors requires a compatible Clip Editor using clipeditor.ui v1. Existing private clips, settings and recordings use the same paths.
 
 The standalone build passed host simulations with mocked device services and a beta 27 import and relocation check. Hardware verification is outstanding.
 
@@ -92,6 +92,6 @@ sh tests/run.sh
 
 ## Credits
 
-Nicolas Franck Pauly · NFP. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Nicolas Franck Pauly. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Imported from [library at 4804f53](https://github.com/nicolasfpauly/library/tree/4804f53cbf8624bc7e00cdf709b951a11e987a0f).

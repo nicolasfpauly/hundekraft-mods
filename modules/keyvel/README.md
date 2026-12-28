@@ -51,7 +51,7 @@ Replace any existing keyvel.knl with v14. T1–T4 close KeyVel and go straight t
 
 These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded.
 
-Built with the standard Hundekraft 3.4 beta 27 SDK. No NFP firmware required. Test audio and gestures on the instrument.
+Built with the standard Hundekraft 3.4 beta 27 SDK. Test audio and gestures on the instrument.
 
 ## Build
 
@@ -75,6 +75,6 @@ python3 tests/standard.py
 
 ## Credits
 
-Nicolas Franck Pauly · NFP. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Nicolas Franck Pauly. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Imported from [keyvel at 306bea2](https://github.com/nicolasfpauly/keyvel/tree/306bea2890021ad3d17fa9ba2c20116a091fb9f3).

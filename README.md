@@ -51,9 +51,9 @@ Original OP-1 · standard Hundekraft 3.4. Pick individual files. No firmware pat
 | [Clip Editor](modules/clipeditor) | 0.1.6 | [clipeditor.knl](dist/clipeditor.knl) |
 | [Devices](modules/devices) | 0.1.0 experimental | [devices.knl](dist/devices.knl) |
 
-For NFP 4.9.0 only, use the [alternate Clip Editor](dist/nfp/clipeditor.knl). Install only one variant. The independent [Transfer project](https://github.com/nicolasfpauly/transfer.knl) still requires its firmware patch. Synths stay in their own repositories.
+[Transfer](https://github.com/nicolasfpauly/transfer.knl) requires its own patch.
 
-Run `sh build.sh keyvel`, `expression`, `library`, `clipeditor`, `clipeditor-nfp` or `devices` with the SDK and toolchain below. Each module uses an isolated SDK copy to prevent its private headers from overriding another build. Verify published files with `shasum -a 256 -c SHA256SUMS` before rebuilding.
+Run `sh build.sh keyvel`, `expression`, `library`, `clipeditor` or `devices` with the SDK and toolchain below. Each module uses an isolated SDK copy to prevent its private headers from overriding another build. Verify published files with `shasum -a 256 -c SHA256SUMS` before rebuilding.
 
 ## Scale
 
@@ -71,13 +71,13 @@ This design capture shows the intended Notes layout. The firmware controls the g
 
 If a worn key plays twice, start with Per Note and increase the time window only until the double triggers disappear. All also filters rapid presses on neighbouring keys. Hold Release helps with intermittent key releases.
 
-The Trigger Guard binary is unchanged from the HK beta 25 reference. Scale matches the NFP 4.9.0 build.
+The Trigger Guard binary is unchanged from the HK beta 25 reference.
 
 ## Capture 0.2.0 · experimental
 
 [Download capture.knl](https://github.com/nicolasfpauly/hundekraft-mods/raw/main/dist/capture.knl) · [Source](src/plugins/capture) · [Host test](tests/capture.c)
 
-Capture is a standalone screen plugin for the **original OP-1 running standard Hundekraft 3.4 beta 25**. It does not require the NFP gesture or preset modifications. The plugin sends RGB565 screen data over USB MIDI on request. Qennel handles PNG and GIF encoding on the Mac.
+OP-1 original · HK 3.4 beta 25. Capture PNGs and GIFs in Qennel over USB MIDI.
 
 **Hardware status:** Qennel verified installation on an OP-1. The live test returned no signal. Streaming and GIF capture from the instrument remain unverified. The public Qennel 2.2.10 release lacks the live controls. They are in the experimental 2.3.0 build.
 
@@ -90,6 +90,9 @@ To build Capture alone, use the stock beta 25 SDK and the environment variables 
 ## Install
 
 Use the four downloads above for shared controls. [Scale](dist/scale.knl) and [Trigger Guard](dist/trigguard.knl) are optional. Disable legacy TapeEdit before using Library if both claim Shift + Tape.
+
+<details>
+<summary>Build instructions</summary>
 
 ## Build
 
@@ -105,6 +108,8 @@ shasum -a 256 -c SHA256SUMS
 sh tests/run.sh  # macOS host tests
 ```
 
+</details>
+
 ## Credits
 
-Nicolas Franck Pauly · NFP. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Nicolas Franck Pauly. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

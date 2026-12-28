@@ -55,7 +55,7 @@ For synth controls use the standard T2 envelope page. Custom T2 pages may handle
 
 These are experimental builds for the original OP-1. Keep a copy of your previous plugin before replacing it. In [Qennel](https://github.com/nicolasfpauly/Qennel), apply the selected file or files, restart and check that each one is loaded.
 
-Built with the standard Hundekraft 3.4 beta 25 SDK (release `8aeda7d67585af3d`). No NFP firmware required. Host checks passed for loading, relocation and validation against the standard core. Audio and gestures still need testing on an OP-1. Other betas are unverified.
+Built with the standard Hundekraft 3.4 beta 25 SDK (release `8aeda7d67585af3d`). Host checks passed for loading, relocation and validation against the standard core. Audio and gestures still need testing on an OP-1. Other betas are unverified.
 
 ## Build
 
@@ -82,6 +82,6 @@ cc -Isrc tests/preview.c -o /tmp/expression-preview
 
 ## Credits
 
-Nicolas Franck Pauly · NFP. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Nicolas Franck Pauly. Based on Hundekraft and pcppcp’s op1r work. Independent project for the Teenage Engineering OP-1. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 Imported from [expression at f285638](https://github.com/nicolasfpauly/expression/tree/f285638e6629e8a8a3ac6d6ae5f382f9ed8c4fe9).
