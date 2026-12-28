@@ -21,6 +21,12 @@ Use these beta 27 versions together. This set comes from [inline-rename-beta27](
 | [Gestures](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/gestures.knl) | 0.4.0 | Shift + green to edit or confirm, orange to cancel |
 | [Library](https://github.com/nicolasfpauly/hundekraft-mods/raw/f8b23564c784e08769c8dadc712d1ea5e0621144/dist/library.knl) | 0.5.6 | Shift + Tape to browse, hold Shift + Lift to save a loop |
 
+### Dictate FR
+
+[dictate.knl 0.1.1](dist/dictate.knl?raw=true) · [library.knl 0.5.7](dist/dictate-fr/library.knl?raw=true) · [clipeditor.knl 0.3.9](dist/dictate-fr/clipeditor.knl?raw=true)
+
+Use these three experimental builds together on stock HK 3.4 beta 27. In rename mode, hold **MIC** for one French word and release to recognise it. Personalise the 20 words in **Settings → Dictate → Learn**. [Controls, vocabulary and test results](src/plugins/dictate/README.md).
+
 ### Scale
 
 [Scale v3](dist/scale.knl) · Settings → Notes. Choose a root, scale and mapping. The guide shows the modified Notes menu.

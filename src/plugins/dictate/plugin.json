@@ -1,0 +1,88 @@
+{
+  "name": "dictate",
+  "kind": "feature",
+  "symbol": "FEATURE_dictate",
+  "sources": [
+    "dictate.c"
+  ],
+  "loadable": true,
+  "author": "nfpafk",
+  "version": "0.1.1",
+  "claims": [],
+  "settings_title": "DICTATE",
+  "settings": [
+    {
+      "id": "learn",
+      "type": "choice",
+      "default": 0,
+      "label": "LEARN",
+      "choices": [
+        {
+          "label": "OFF"
+        },
+        {
+          "label": "BOUCLE"
+        },
+        {
+          "label": "CLIP"
+        },
+        {
+          "label": "PRISE"
+        },
+        {
+          "label": "BATTERIE"
+        },
+        {
+          "label": "BASSE"
+        },
+        {
+          "label": "GUITARE"
+        },
+        {
+          "label": "PIANO"
+        },
+        {
+          "label": "VOIX"
+        },
+        {
+          "label": "SYNTHE"
+        },
+        {
+          "label": "PLUIE"
+        },
+        {
+          "label": "RUE"
+        },
+        {
+          "label": "BRUIT"
+        },
+        {
+          "label": "INTRO"
+        },
+        {
+          "label": "COUPLET"
+        },
+        {
+          "label": "REFRAIN"
+        },
+        {
+          "label": "PONT"
+        },
+        {
+          "label": "UN"
+        },
+        {
+          "label": "DEUX"
+        },
+        {
+          "label": "TROIS"
+        },
+        {
+          "label": "QUATRE"
+        }
+      ],
+      "hint": "Turn white to a word. Hold MIC to say it. Repeat three times. Push white to exit.",
+      "help": "Select a word with white. Hold MIC for each of three takes."
+    }
+  ]
+}

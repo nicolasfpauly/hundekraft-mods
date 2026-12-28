@@ -10,6 +10,15 @@ case "${1:-all}" in
         sh "modules/$1/build.sh"
         cp "modules/$1/dist/$1.knl" dist/
         exit ;;
+    dictate-fr)
+        sh build.sh dictate
+        mkdir -p dist/dictate-fr
+        for m in library clipeditor; do
+            sh "modules/dictate-fr/$m/build.sh"
+            cp "modules/dictate-fr/$m/dist/$m.knl" dist/dictate-fr/
+        done
+        "${PYTHON:-python3}" tests/dictate/check.py
+        exit ;;
     clipeditor-nfp)
         sh modules/clipeditor/build.sh nfp
         mkdir -p dist/nfp
@@ -36,9 +45,9 @@ fi
 mkdir -p dist
 case "${1:-all}" in
     capture) set -- plugins/capture ;;
-    all) set -- plugins/capture plugins/gestures plugins/fxpresets plugins/browser plugins/scale plugins/trigguard plugins/jackpot ;;
-    gestures|browser|fxpresets) set -- "plugins/$1" ;;
-    *) echo "Usage: ./build.sh [all|keyvel|expression|library|clipeditor|clipeditor-nfp|devices|gestures|browser|fxpresets|jackpot|capture]" >&2; exit 2 ;;
+    all) set -- plugins/capture plugins/gestures plugins/fxpresets plugins/browser plugins/scale plugins/trigguard plugins/jackpot plugins/dictate ;;
+    gestures|browser|fxpresets|dictate) set -- "plugins/$1" ;;
+    *) echo "Usage: ./build.sh [all|keyvel|expression|library|clipeditor|clipeditor-nfp|devices|gestures|browser|fxpresets|jackpot|capture|dictate|dictate-fr]" >&2; exit 2 ;;
 esac
 for folder do
     "${PYTHON:-python3}" "$KENNEL/tools/kennel/pack.py" "$temp/synth_sdk/$folder" -o "dist/${folder##*/}.knl" --toolchain "$TC"

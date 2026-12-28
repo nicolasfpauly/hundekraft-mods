@@ -1,0 +1,16 @@
+{
+  "name": "clipeditor",
+  "kind": "feature",
+  "symbol": "FEATURE_clipeditor",
+  "sources": [
+    "clipeditor.c"
+  ],
+  "loadable": true,
+  "author": "pcppcp (op1r), Hundekraft; direct browser prototype by nfpafk",
+  "version": "0.3.9",
+  "claims": [
+    "key:tape:tape+scissors",
+    "key:tape:lift+scissors",
+    "key:tape:hold-lift"
+  ]
+}
