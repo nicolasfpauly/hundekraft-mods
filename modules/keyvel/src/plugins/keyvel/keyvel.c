@@ -110,6 +110,11 @@ static void kv_tick(const op1_beat_t *beat)
 /* KeyHandler thread: a keyboard key-down */
 #include "vpage.h"
 #include "route.h"
+#include "source.h"
+static int slot_input(const op1_input *in){
+ source_click(in);
+ return inputv(in);
+}
 /* Synth and Drum share the same accelerometer response. Only the
    curve, limits and target are selected by slot. */
 static kv_settings touch_settings(vcfg c){
@@ -172,6 +177,7 @@ static void kv_event(int id, int32_t arg)
 {
     (void)arg;
     if (id == OP1_EV_BOOT_DONE) {
+        find_area();
         kv_diag_clear(&kv_d);
         kv_d.rate = KV_BW_STOCK;
         op1_key_velocity.diag = &kv_d;
@@ -183,8 +189,10 @@ static void kv_event(int id, int32_t arg)
         kv_service();
     } else if (id == OP1_EV_SETTING)
         kv_read_settings();
-    else if (id == OP1_EV_SERVICE){kv_service();kv_read_settings();}
+    else if(id==OP1_EV_SAVE_HOLD)source_saving(arg);
+    else if (id == OP1_EV_SERVICE){source_service();service_reload();kv_service();kv_read_settings();}
     else if(id==OP1_EV_SLOT||id==OP1_EV_NOTES_RESET||id==OP1_EV_MODE||id==OP1_EV_DISK){heldv=0;restorev();kv_read_settings();
+        if(id==OP1_EV_DISK||id==OP1_EV_SLOT||id==OP1_EV_MODE)reload_arm=0;
         if(id==OP1_EV_DISK||(id==OP1_EV_MODE&&velocity_page!=arg+1))close_velocity(0);}
 }
 
@@ -195,5 +203,5 @@ static void velocity_overlay(void *r,int32_t screen){
         kb_cover(r);vp_draw(0,16);
     }
 }
-const op1_feature_t FEATURE_keyvel = { .api = OP1_FEATURE_API, .priority = 15, .input=inputv, .name = "keyvel",
+const op1_feature_t FEATURE_keyvel = { .api = OP1_FEATURE_API, .priority = 15, .input=slot_input, .name = "keyvel",
                                        .overlay=velocity_overlay, .tick = kv_tick, .event = kv_event };

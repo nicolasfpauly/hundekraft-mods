@@ -23,6 +23,7 @@ static void event(int c,int down,int shift){
 }
 void tap(int c,int sh){event(c,1,sh);event(c,0,sh);}
 int main(){
+ native_area=1;
  for(int t=1;t<=4;t++)for(int c=2;c<=3;c++)for(int j=6;j<=9;j++)
  for(int sh=0;sh<2;sh++)for(int stage=0;stage<3;stage++){
   ka_tab=t;event(c,1,1);

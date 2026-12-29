@@ -2,7 +2,7 @@
 
 Shape velocity on Synth and Drum.
 
-v15 · HK 3.4 beta 28 · OP-1 original
+v17 · HK 3.4 beta 30 · OP-1 original
 
 [Download keyvel.knl](../../dist/keyvel.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#keyvel)
 
@@ -11,6 +11,10 @@ v15 · HK 3.4 beta 28 · OP-1 original
 ## Controls
 
 Press **Shift + Synth** or **Shift + Drum**. Each slot remembers its settings. Both screens work with the HK Keyboard Area disabled.
+
+Switch between the eight synth and eight drum slots to recall their individual settings. Loading another preset resets just that slot to off, 0–127, amplitude. Returning to the previous preset does not restore its old velocity. Editing a sound, saving a snapshot or renaming it in Browser should keep the current settings.
+
+KeyVel compares the source reported by HK while running. Two sounds with indistinguishable sources (including two unnamed engines) may look identical. Save and rename detection is inferred from HK events. Slot behaviour has been tested in simulation and awaits hardware confirmation.
 
 | Encoder | Action |
 | --- | --- |

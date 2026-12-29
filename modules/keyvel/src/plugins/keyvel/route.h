@@ -1,4 +1,4 @@
-/* HK beta 27 standard firmware. Temporary first-page locks based on seq/plk.c and
+/* HK beta 30 standard firmware. Temporary first-page locks based on seq/plk.c and
    kennel/kn_midi.c (Hundekraft, xoza, tencur). GPL-3.0-or-later. */
 extern volatile uint8_t kn_kbarea_shown;
 #ifndef HOST_VEL
@@ -75,8 +75,59 @@ static void show_velocity(int c){
 
   }
 }
+/* With Keyboard Area off, R246 treats an unfiltered Shift+Synth/Drum
+   press as reload immediately. Mirror HK kbarea.c's plain mode switch
+   and two-second hold, but leave the native handler in charge if loaded. */
+static int native_area;
+static volatile int reload_arm, reload_queued;
+static unsigned swallowed;
+#ifndef HOST_VEL
+#include "../../op1_keyfilter.h"
+extern int kn_feature_count(void);
+extern const op1_feature_t *kn_feature_at(int i);
+#define VSHIFT (*(volatile uint8_t *)0x01DD7F78)
+static void find_area(void){
+ native_area=0;
+ for(int i=0;i<kn_feature_count();i++){
+  const op1_feature_t *f=kn_feature_at(i);
+  if(!f||!f->name||!f->input)continue;
+  const char *p=f->name,*q="kbarea";
+  while(*p && *p==*q){p++;q++;}
+  if(!*p&&!*q){native_area=1;break;}
+ }
+}
+static void plain_mode(int c){
+ uint8_t old=VSHIFT;
+ VSHIFT=0;
+ ((void (*)(int,int))0x019B6C74)(c,1);
+ VSHIFT=old;
+}
+#endif
+static void service_reload(void){
+ int c=reload_arm;
+ if(!c || reload_queued)return;
+ if(!VSHIFT){reload_arm=0;return;}
+ if(op1_key_held_ms(c)<2000)return;
+ if(reload_arm!=c)return;
+ reload_queued=c;
+ if(!op1_key_push(c,1)){reload_queued=0;reload_arm=0;}
+}
 static int inputv(const op1_input *in){
  int c=in->code,key=in->type==OP1_IN_KEY;
+ if(!native_area && key){
+  if((c==2||c==3)&&in->pressed&&reload_queued==c){
+   reload_queued=0;
+   int deliberate=reload_arm==c&&in->shift&&(swallowed&(1u<<c));
+   reload_arm=0;
+   if(!deliberate)return 1; /* released before the queued event */
+   swallowed&=~(1u<<c);
+   pending=0;close_velocity(0);restorev();
+   op1_toast("preset reloaded");
+   return 0;
+  }
+  if(!in->shift||c==0x26||(in->pressed&&c!=reload_arm))reload_arm=0;
+  if((c==2||c==3)&&in->pressed&&(swallowed&(1u<<c)))return 1;
+ }
  /* Close without resuming the suspended Keyboard Area. Forward the
     original T key to the instrument, including its normal Shift behaviour. */
  if(key&&in->pressed&&c>=6&&c<=9&&(velocity_page||pending==2||pending==3)){
@@ -93,10 +144,19 @@ static int inputv(const op1_input *in){
   if(c==2||c==3)pending=(in->shift&&!was_open&&!pending)?c:-1;
   else pending=0;
  }
+ if(!native_area&&key&&(c==2||c==3)&&in->pressed&&in->shift){
+  restorev();
+  swallowed|=1u<<c;
+  if(VMODE!=c-2||KV_BANK!=c-2)plain_mode(c);
+  if(VMODE==c-2&&KV_BANK==c-2)reload_arm=c;
+  return 1;
+ }
  if(key&&(c==2||c==3)&&!in->pressed){
   show_velocity(c);
   if(velocity_page)op1_screen_redraw();
   pending=0;
+  if(reload_arm==c)reload_arm=0;
+  if(swallowed&(1u<<c)){swallowed&=~(1u<<c);return 1;}
  }
  if(key&&c>=59&&c<=62){
   unsigned bit=1u<<(c-59);

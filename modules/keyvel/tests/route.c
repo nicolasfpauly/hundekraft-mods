@@ -20,6 +20,12 @@ enum { OP1_IN_KEY, OP1_IN_KNOB };
 static void vp_turn(int k,int d){}
 static void vp_push(int n){}
 static void op1_screen_redraw(void){}
+static int shift,ms,pushed,plain,full;
+#define VSHIFT shift
+static int op1_key_held_ms(int key){return ms;}
+static int op1_key_push(int key,int down){if(full)return 0;pushed++;return 1;}
+static void plain_mode(int c){plain++;bank=mode=c-2;}
+static void op1_toast(const char *s);
 #include "plugins/keyvel/route.h"
 int main(void){
  heldv=1;assert(!applyv(1,127));
@@ -33,3 +39,5 @@ int main(void){
  assert(applyv(1,127)&&words[0][2][0]==32767);restorev();
  puts("PASS synth and drum target isolation, FX off, slot transitions and restoration");
 }
+
+static void op1_toast(const char *s){}
