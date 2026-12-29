@@ -2,7 +2,7 @@
 
 Shape velocity on Synth and Drum.
 
-v14 · HK 3.4 beta 27 · OP-1 original
+v15 · HK 3.4 beta 28 · OP-1 original
 
 [Download keyvel.knl](../../dist/keyvel.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#keyvel)
 
@@ -10,7 +10,7 @@ v14 · HK 3.4 beta 27 · OP-1 original
 
 ## Controls
 
-Press **Shift + Synth** or **Shift + Drum**. Each slot remembers its settings.
+Press **Shift + Synth** or **Shift + Drum**. Each slot remembers its settings. Both screens work with the HK Keyboard Area disabled.
 
 | Encoder | Action |
 | --- | --- |

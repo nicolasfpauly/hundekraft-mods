@@ -65,8 +65,9 @@ static void close_velocity(int resume){
    pending key until release for the two-second preset reload. */
 static void show_velocity(int c){
  if((c!=2&&c!=3)||velocity_page)return;
+  /* Synth must also open when the optional HK Keyboard Area is disabled. */
   if(pending==c&&VMODE==c-2&&KV_BANK==c-2&&
-     (c==2?kn_kbarea_shown!=0:kn_kbarea_shown==0)){
+     (c==2||kn_kbarea_shown==0)){
    suspended=kn_kbarea_shown;
    kn_kbarea_shown=0;
    vp_push(-1);

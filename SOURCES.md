@@ -18,7 +18,7 @@ If you’re working on HK 3.5, these are the source files behind the [NFP guide]
 | Shanti 0.8.0 β2 | [Synth and drawing](https://github.com/nicolasfpauly/tanpura-shanti.knl/tree/codex/initial-backup/native-shanti-0.8.0-beta2/shanti) | 3.3.2. Check voice load and display timing. The published build used GCC 7.3.0. See the Kolam Maker credits. |
 | Qatsi 0.4.1 β | [Sequencer](https://github.com/nicolasfpauly/qatsi.knl/blob/main/qatsi.c) · [Tests](https://github.com/nicolasfpauly/qatsi.knl/blob/main/test.c) | 3.3.2. Check note pairing, strum timing and velocity. |
 | Jackpot 0.1.3 | [Modulation and UI](https://github.com/nicolasfpauly/jackpot.knl/tree/main/src/plugins/jackpot) | 3.4 β27. Check LFO slot availability and modulation between notes. |
-| KeyVel v14 | [Velocity](https://github.com/nicolasfpauly/keyvel.knl/tree/main/src/plugins/keyvel) | 3.4 β27. Check T-key handoff and the velocity path into sequencers. |
+| KeyVel v15 | [Velocity](https://github.com/nicolasfpauly/keyvel.knl/tree/main/src/plugins/keyvel) | 3.4 β28. Synth velocity screen verified on hardware with Keyboard Area disabled. |
 | Expression v6 | [Keyboard and drum choke groups](https://github.com/nicolasfpauly/expression.knl/tree/main/src/plugins/expression) | 3.4 β25. Check per-pad choke, group persistence and fade. |
 
 ## System and UX
