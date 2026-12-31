@@ -19,14 +19,15 @@ HK 3.4 · experimental
 
 ### Save and rename
 
-Use these beta 27 versions together. The source, tests and downloads for this set are on the default branch.
+Use these four notification updates together on standard HK 3.4 beta 32. Gestures is optional. The source, tests and downloads for this set are on the default branch.
 
 | Plugin | Version | Shortcut |
 | --- | --- | --- |
-| [Browser](dist/browser.knl?raw=true) | 0.6.6 | Hold a sound key for 2 s to save or 3 s to rename |
-| [FX Presets](dist/fxpresets.knl?raw=true) | 0.4.2 | Hold T3, T4 or Seq on the relevant page |
+| [Browser](dist/browser.knl?raw=true) | 0.6.11 | Hold a sound key for 2 s to save or 3 s to rename |
+| [FX Presets](dist/fxpresets.knl?raw=true) | 0.4.7 | Hold T3, T4 or Seq on the relevant page |
 | [Gestures](dist/gestures.knl?raw=true) | 0.4.0 | Shift + green to edit or confirm, orange to cancel |
-| [Library](dist/library.knl?raw=true) | 0.5.6 | Shift + Tape to browse, hold Shift + Lift to save a loop |
+| [Library](dist/library.knl?raw=true) | 0.6.9 | Shift + Tape to browse, hold Lift to save a clip or Shift + Lift to save a loop |
+| [Clip Editor](dist/clipeditor.knl?raw=true) | 0.3.30 | Hold Lift to save the edited clip to Library |
 
 ### Dictate FR
 
@@ -48,11 +49,11 @@ Use these three experimental builds together on stock HK 3.4 beta 27. In rename 
 
 ### Notifications
 
-![Four OP-1 notifications with the FX, LFO, sequencer and Library symbols](images/notifications.png)
+![Four OP-1 notifications with the FX, LFO, sequencer and Library symbols](images/notifications.gif)
 
 The word comes first, followed by the context symbol and a countdown or tick. The shared renderer runs on standard HK 3.4 beta 32.
 
-[Integration and controls](src/plugins/notifications/README.md) · [Renderer](src/shared/notifications.h) · [Visual demo 0.2.0](dist/notifications.knl?raw=true)
+[Integration and controls](src/plugins/notifications/README.md) · [Renderer](src/shared/notifications.h) · [Visual demo 0.2.1](dist/notifications.knl?raw=true)
 
 Open Shift + Help and press T4 until the demo appears. The demo never writes a sound or a clip.
 

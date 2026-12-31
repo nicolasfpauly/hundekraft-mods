@@ -1,6 +1,10 @@
 from pathlib import Path as P
 s=P('src/kennel/kn_fxpre.c').read_text()
 c=r'''
+enum { NF_FULL=10, NF_SAVED=1, NF_CANCELLED=2, NF_DELETING=4, NF_RENAMED=9 };
+static int context;static void nf_select(int k){context=k;}
+static int test_note,counter;static void nf_count(int ms){counter=ms;test_note=0;}static void nf_clear(void){counter=0;}
+static void nf_post(int row){test_note=row;}
 #define OP1_HOST
 #include <assert.h>
 #include <string.h>
@@ -95,9 +99,9 @@ void up(void){kn_hold_key(key,0);key=ms=0;hold_service();hk.pass=0;}
 int rows(void){return sqlite3_total_changes(db);}
 void run(int code,int m,int scr,int k){
  int before=rows(),en=entry;
- down(code,m,scr);step(1000);assert(clockval==save_progress(1000,2000)&&!renaming);
+ down(code,m,scr);step(1000);assert(counter==1000&&!renaming);
  step(1999);assert(rows()==before);
- step(2000);assert(rows()==before+1&&clockval==-1&&!renaming&&hn.k==k&&hn.id>=0);
+ step(2000);assert(counter==2000&&!test_note&&rows()==before+1&&!renaming&&hn.k==k&&hn.id>=0);
  step(2999);assert(entry==en&&!nf_phase);step(3000);step(4000);assert(entry==en&&rows()==before+1);
  int beforeopen=opens;entryindex=17;visible=0;dirty=1;pump();pump();assert(opens==beforeopen&&mode_v==8);
  dirty=0;for(int j=0;j<10;j++)pump();
@@ -112,7 +116,7 @@ int main(void){
  for(int i=0;i<4;i++)assert(!kn_pk_load(i));
  run(8,0,8,0);run(9,0,24,1);run(21,7,0,2);side=1;run(21,1,0,3);side=0;
  int n=rows();
- down(8,0,8);step(300);assert(clockval==320);step(1000);up();assert(msg&&!strcmp(msg,"CANCELLED"));
+ down(8,0,8);step(399);assert(!counter);step(400);assert(counter==400);step(1000);up();assert(test_note==NF_CANCELLED);
  down(8,0,8);kn_hold_key(-1,1);step(2200);up();
  down(9,0,24);screen=0;step(1200);screen=24;step(2500);up();
  shift=1;down(8,0,8);shift=0;step(2100);up();
@@ -120,7 +124,7 @@ int main(void){
  liveok=0;down(8,0,8);step(2100);up();liveok=1;
  assert(n==rows());
  down(8,0,0);step(80);screen=8;step(160);step(2050);up();assert(n+1==rows());
- down(8,0,8);step(2020);up();assert(clockval==-1&&!renaming);assert(n+2==rows());assert(kn_pk_lookup(0,"delay","test")>=0);
+ down(8,0,8);step(2020);up();assert(test_note==NF_SAVED&&!renaming);assert(n+2==rows());assert(kn_pk_lookup(0,"delay","test")>=0);
  puts("PASS cancel, no overwrite, transition, repeat");
  int was=opens;down(8,0,8);step(2000);step(3000);wrong=1;for(int j=0;j<10;j++)pump();assert(was==opens&&!nf_phase);up();wrong=0;mode_v=0;pump();
  down(8,0,8);step(2000);step(3000);for(int j=0;j<10;j++)pump();assert(opens==was+1&&visible>=3&&entryindex==0&&kn_pk_id(0,firstrow)==hn.id);up();

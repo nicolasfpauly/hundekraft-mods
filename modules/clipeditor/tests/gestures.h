@@ -1,41 +1,47 @@
 static void gesture_tests(void){
  head=150;
  assert(!k(0x0a,1,1)&&!lift_pending);k(0x0a,0,1);
- assert(k(0x0a,1,0));host_cycles+=LIFT_HOLD-1;step();assert(!edit_phase);
+ assert(k(0x0a,1,0));host_cycles+=180000000u-1;step();assert(!edit_phase);
  assert(k(0x0a,0,0)&&host_lift_events==2);
- host_cycles=0xff000000u;assert(k(0x0a,1,0));
- host_cycles+=LIFT_HOLD;run();
- assert(!edit_phase&&saved==1&&!tape_writes&&!direct_pcm&&lib.job==LJ_NONE);
- int raw=op1_file_open("1.raw",0);
- assert(raw>=0&&ce_read(raw,saved_audio,20000)&&!memcmp(audio+100,saved_audio,40000));
- assert(op1_file_seek(raw,0,2)==40000);op1_file_close(raw);
- run();assert(saved==1&&host_lift_events==2);k(0x0a,0,0);
- assert(op1_file_unlink("1.raw")==0);
- assert(k(0x0a,1,0));host_cycles+=LIFT_HOLD;step();step();
- assert(lib.job==LJ_SAVE&&direct_pcm);event(OP1_EV_DISK,1);k(0x0a,0,0);run();
- assert(!direct_pcm&&!active_files&&lib_size(1)<0&&!tape_writes&&saved==1);
- assert(k(0x0a,1,0));host_cycles+=LIFT_HOLD;k(0x0a,0,0);run();
- assert(saved==2&&!direct_pcm&&!active_files);assert(op1_file_unlink("1.raw")==0);
- head=150;assert(k(0x0a,1,0));host_cycles+=LIFT_HOLD;step();step();
- assert(direct_pcm);k(0x0a,0,0);assert(k(0x0a,1,0)&&k(0x0a,0,0));
- assert(host_lift_events==2);event(OP1_EV_DISK,1);run();
- assert(!direct_pcm&&!active_files&&lib_size(1)<0);
- head=25000;assert(k(0x0a,1,0));host_cycles+=LIFT_HOLD;run();k(0x0a,0,0);
- assert(saved==2&&!tape_writes&&host_lift_events==2);
+ assert(k(0x0a,1,0));host_cycles+=400000000u;run();
+ assert(!saved&&!tape_writes&&!lib.job);assert(k(0x0a,0,0)&&host_lift_events==4);
  head=150;assert(k(0x0a,1,0));head=153;
- host_cycles+=LIFT_HOLD-1;assert(k(KEY_SCISSORS,1,0));k(KEY_SCISSORS,0,0);
- host_cycles+=LIFT_HOLD;run();assert(edit_phase==2&&te.head==53&&ce_mark_count==2);
- k(0x0a,0,0);assert(!lib.cmd&&host_lift_events==2&&saved==2);
- puts("PASS tap, Shift bypass, hold once, raw comparison, disk cancellation, empty space and Lift+Scissors priority");
+ host_cycles+=180000000u-1;assert(k(KEY_SCISSORS,1,0));k(KEY_SCISSORS,0,0);
+ host_cycles+=180000000u;run();assert(edit_phase==2&&te.head==53&&ce_mark_count==2);
+ k(0x0a,0,0);assert(!lib.cmd&&host_lift_events==4&&!saved);
+ puts("PASS tap, Shift bypass, no standalone save and Lift+Scissors priority");
  for(int v=16384;v<=131072;v*=2){
   lt.rawrate=v+1024;lt_speed(-1);assert(lt.rate==v);
   lt_speed(2);assert(lt.rate>v);
  }
+ lt_reset();lt.magnetic=0;
+ lt_turn(2,8,0);assert(lt_length()>20000);
+ lt_turn(2,-16,0);assert(lt_length()<20000);
+ int old_next=next_start;next_start=0;
+ for(int i=0;i<5;i++)for(int dir=-1;dir<=1;dir+=2){
+  int v=(int[]){16384,32768,65536,98304,131072}[i];
+  if(v==16384&&dir<0)continue;
+  lt_reset();lt.stretch=1;lt.rate=lt.rawrate=v+dir*2048;
+  assert(lt_turn_once(2,dir*8,0));
+  assert(lt.rate==v&&lt.rawrate==v&&lt.flash);
+  if(v>16384){lt_turn(2,dir*2,0);assert((v-lt.rate)*dir>0);}
+ }
+ lt_reset();lt.rate=lt.rawrate=100352;lt_turn(2,8,0);assert(lt.rate!=98304);
+ next_start=old_next;
+ puts("PASS clockwise lengthens, five stretch ratios, fast crossing and release");
  lt_reset();assert(next_length()==30000);
  lt.rawrate=44032;lt_speed(-1);assert(lt_length()==30000);
- lt_reset();te.s0=1000;te.s1=16100;lt.rate=lt.rawrate=32768;
- lt_trim(1,-96,0);assert(te.s1==16000&&lt_length()==30000);
- assert(tape_base+lt_length()==rows[1].start&&!tape_writes);
+ lt_reset();lt_speed(-55);assert(lt_length()==30000);
+ lt_speed(-1);assert(lt_length()>30000);
+ lt_speed(12);assert(lt_length()==30000);
+ lt_speed(1);assert(lt_length()<30000);
+ lt_reset();lt.magnetic=0;lt_speed(-55);assert(lt_length()>30000);
+ lt_reset();te.s0=1000;te.s1=15600;lt.rate=lt.rawrate=32768;
+ lt_trim(1,-96,0);assert(te.s1==15500&&lt_length()==29000);
+ assert(tape_base+lt_out()==rows[1].start&&!tape_writes);
+ lt_trim(1,1000,0);assert(lt_out()>30000);
+ lt_trim(1,-4000,0);assert(lt_out()==30000);
+ lt_trim(1,-300,0);assert(lt_out()<30000);
  lt_reset();puts("PASS 0.25/0.5/1/2 detents, next clip via speed and OUT after trimming IN");
  green(0);assert(!lib.cmd&&!lib.job&&edit_phase==2&&!tape_writes);
  k(0x0b,1,1);k(0x0b,0,1);assert(!lib.cmd);

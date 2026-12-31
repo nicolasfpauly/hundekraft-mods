@@ -1,4 +1,4 @@
-# Notifications 0.2.0
+# Notifications 0.2.1
 
 An isolated visual test for the original OP-1 running Hundekraft 3.4 beta 32. It registers a clock view. No presets, clips or loops are written. The words describe simulated actions.
 
@@ -20,7 +20,9 @@ The reference and FULL use outlines sampled offline from R246 save.svg. The othe
 
 ## Contextual notifications
 
-![Saving FX, saved LFO, renaming a sequence and deleting a Library item](../../../images/notifications.png)
+![Saving FX, saved LFO, renaming a sequence and deleting a Library item](../../../images/notifications.gif)
+
+The GIF staggers the four examples and holds the ticks longer for readability. Straight strokes end at the original joins. The four SEQ dots use circular strokes with overlapping centres.
 
 The four examples use the same paths as the OP-1 builds. The R246 opfont.svg glyphs X, L and Q supply the blue FX frame, LFO lettering and four sequencer dots. Synth and Drum come from save.svg. Library uses the ear. The words and symbols stay still as the hand changes to a tick.
 

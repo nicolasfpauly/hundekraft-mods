@@ -11,7 +11,7 @@ static void fxp_event(int id, int32_t arg)
     if (id == OP1_EV_REGISTER) active = kn_fxp_register(&kn_fxp_impl)==0;
     else if(id==OP1_EV_BOOT_DONE && !active) op1_toast("fxpresets conflict");
     else if(!active) return;
-    else if (id == OP1_EV_SERVICE) kn_fxp_service();
+    else if (id == OP1_EV_SERVICE) {nf_expire();kn_fxp_service();}
     else if (id == OP1_EV_DISK && arg == 0 && kn_pkdisk_in(&kn_img_dev)) {   /* disk mode ended: the disk's presets in */
         const int *s = kn_pkdisk_stats;
         if (s[1] || s[2] || s[3]) {
@@ -24,7 +24,8 @@ static void fxp_event(int id, int32_t arg)
         }
     }
 }
+static void fxp_overlay(void *r,int32_t screen){(void)screen;nf_overlay(r);}
 static const char *const fxp_claims[] = { "fx.presets", 0 };
 const op1_feature_t FEATURE_fxpresets = {
-    .api = OP1_FEATURE_API, .priority = 610, .name = "fxpresets", .event = fxp_event, .claims = fxp_claims,
+    .api = OP1_FEATURE_API, .priority = 610, .name = "fxpresets", .event = fxp_event, .overlay = fxp_overlay, .claims = fxp_claims,
 };

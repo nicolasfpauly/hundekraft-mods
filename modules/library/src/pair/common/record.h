@@ -104,7 +104,14 @@ static void rec_service(void){
         lib_cat(chosen.path,rec.path);lib_cat(chosen.dir,RECORD_DIR);
         chosen.root=blen(RECORD_DIR);chosen.skip=0;chosen.src=SRC_RECORD;
         chosen.info=lib_show_size;chosen.len=rec.tail;
+        if(beat_remote)beat_remote->request(rec.path,-1,0,rec.tail,BPM_NEW);
         browse_scan(SRC_RECORD,0);
+        for(int i=0;i<lib.n;i++){
+            char path[120];
+            if(lib.e[i].len!=(int)rec.tail||entry_path(path,lib.e[i].idx)<0)continue;
+            int j=0;while(path[j]&&path[j]==rec.path[j])j++;
+            if(!path[j]&&!rec.path[j]){lib.sel=i;break;}
+        }
         edit_request=1;
     }else if(!ok&&show){
         if(rec.tail)browse_scan(SRC_RECORD,0);

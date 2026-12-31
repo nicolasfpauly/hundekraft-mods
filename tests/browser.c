@@ -24,6 +24,7 @@ int op1_key_held_ms(int code){return ms;}
 int op1_key_push(int code,int down){keys++;return 1;}
 static int saved, factory, grids, deleted, changed, preset;
 int op1_link_publish(const char *key,uint16_t v,const void *t,uint32_t s){
+    if(!strcmp(key,"browser.result")){assert(v==1&&s==sizeof result_api);return 0;}
     if(!strcmp(key,"browser.fxedit")){assert(v==1&&s==sizeof browser_fx&&t==&browser_fx);return 0;}
     if(!strcmp(key,"browser.audition")){
         const uint32_t *hdr=t;
@@ -79,7 +80,7 @@ int main(void){
         source=0;ms=1;nm_input(&key);ms=1100;tick(1);
         nm_event(OP1_EV_SAVE_HOLD,bank<<8);
         assert(delayed==bank+1);ms=1999;tick(2);assert(slotSaved==bank);
-        ms=2000;tick(4);assert(slotSaved==bank+1&&!ip_on);
+        ms=2000;tick(4);assert(slotSaved==bank+1&&!ip_on);assert(((nf_counter>>8)&255)==NF_RENAMING+1);
         ms=2999;tick(1);assert(!ip_on);
         ms=3000;tick(3);assert(keys==4*(bank+1)&&ip_on);
         press(KEY_RED,1,0);press(KEY_RED,0,0);assert(!ip_on);
@@ -90,9 +91,17 @@ int main(void){
     ms=1000;nm_input(&k);tick(1);nm_event(OP1_EV_SAVE_HOLD,0);
     k.pressed=0;ms=0;nm_input(&k);tick(4);
     assert(ns.phase==NS_IDLE&&slotSaved==2);
+    assert(((nf_pending>>24)&15)==NF_CANCELLED);
+    result_api.done();assert(((nf_pending>>24)&15)==NF_RENAMED);
     press(KEY_RED,1,0);tick(100);press(KEY_RED,0,0);tick(500);assert(deleted==0);
     press(KEY_RED,1,0);changed=1;tick(500);press(KEY_RED,0,0);assert(deleted==0);changed=0;
     press(KEY_RED,1,0);tick(500);press(KEY_RED,0,0);assert(deleted==1);
+    for(bank=2;bank<=5;bank++){
+        press(KEY_RED,1,0);tick(120);
+        assert((nf_counter>>16)==bank && ((nf_counter>>8)&255)==NF_DELETING+1);
+        press(KEY_RED,0,0);tick(500);assert(!nf_counter&&deleted==1);
+    }
+    bank=0;
     op1_input plain={.type=OP1_IN_KEY,.code=0x3c,.mode=MODE_BROWSER,.pressed=1};
     assert(!nm_input(&plain)&&!ip_on);
     plain.pressed=0;assert(!nm_input(&plain)&&!ip_on);

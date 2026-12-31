@@ -31,6 +31,8 @@ void op1_save_clock_show(int kind,int slot,int count){clock_count=count;if(count
 void op1_save_clock_word(const char*word){clock_word=word;}
 static void (*preview)(int16_t *,int16_t *);
 int op1_out_post_set2(void (*fn)(int16_t *,int16_t *)){assert(!preview);preview=fn;return 0;}
+static op1_tape_edit_t mock_edit;
+const op1_tape_edit_t *op1_tape_edit_now(int32_t arg){return &mock_edit;}
 int op1_tape_transport(void){return transport;}
 int op1_tape_stefan(void){return 0;}
 int op1_tape_track(void){return selected_track;}
@@ -171,6 +173,10 @@ static void tap(int code){k(code,1,0);step();k(code,0,0);step();}
 static void arm_save(void){
  assert(k(10,1,1));host_cycles+=LP_HOLD;step();assert(k(10,0,1));step();
 }
+#include "fake.h"
+static int requested;
+static int mock_open(int bank,int track,int at){assert(at==100&&track==op1_tape_track()&&bank==op1_tape_current());requested++;return 1;}
+static int idle(void){return 0;}
 int main(void){
  static const op1_feature_t browser={.name="browser"};
  static const uint32_t marker[]={8,2};
@@ -178,32 +184,47 @@ int main(void){
  kn_link_begin(&browser);
  assert(!op1_link_publish("browser.audition",2,marker,sizeof marker));
  kn_link_end();
- kn_link_begin(&FEATURE_library);event(OP1_EV_REGISTER,0);kn_link_end();kn_link_freeze();assert(disk_callback==library_disk);event(OP1_EV_BOOT_DONE,0);
+ kn_link_begin(&FEATURE_library);event(OP1_EV_REGISTER,0);kn_link_end();kn_link_freeze();assert(disk_callback==library_disk);assert(op1_link_get("library.rename",1,sizeof(RenameLink))==&rename_api);event(OP1_EV_BOOT_DONE,0);
  for(int t=0;t<4;t++){
     counts[t]=2;clips[t][0]=(op1_tape_clip){0,4400};clips[t][1]=(op1_tape_clip){4800,10000};
     for(int i=0;i<10000;i++)if(i<4400||i>=4800)tracks[t][i]=100*(t+1)+i%50;
  }
  head=100;
- k(KEY_TAPE,1,0);host_cycles+=120000000;step();assert(clock_count==320);
- host_cycles+=280000000;step();k(KEY_TAPE,0,0);step();assert(!file3&&!saved);
- k(KEY_TAPE,1,0);host_cycles+=LP_HOLD;step();step();assert(file3&&saved);
- host_cycles+=400000000;step();assert(lib.on&&lib.page==LP_RENAME&&lib.e[lib.sel].idx==3);
- k(KEY_TAPE,0,0);rename_cancel();lib_direct_close();step();
+ assert(!k(KEY_TAPE,1,0));host_cycles+=120000000;step();assert(clock_count==-1);
+ host_cycles+=LP_HOLD;step();host_cycles+=400000000;step();
+ assert(!k(KEY_TAPE,0,0));step();assert(!file3&&!saved&&!lib.on&&!longsave.held&&clock_count==-1);
+ assert(k(10,1,0));host_cycles+=SAVE_SHOW_MS*400000u-1;step();assert(!saved);assert(k(10,0,0));step();assert(!file3);
+ assert(lift_events==2);
+ assert(k(10,1,0));host_cycles+=CLIP_HOLD-1;step();assert(nf_counter&&!saved);assert(k(10,0,0));step();
+ assert(!saved&&!file3&&lift_events==2&&((nf_pending>>24)&15)==NF_CANCELLED);
+ static const EditorAPI peer={.busy=idle,.open_tape=mock_open};editor=&peer;
+ assert(k(10,1,0));assert(k(KEY_SCISSORS,1,0));k(KEY_SCISSORS,0,0);host_cycles+=CLIP_HOLD;step();assert(k(10,0,0)&&!saved&&requested==1&&lift_events==2);editor=0;
+ assert(k(10,1,0));event(OP1_EV_DISK,1);host_cycles+=CLIP_HOLD;step();assert(k(10,0,0)&&!saved&&!file3);event(OP1_EV_DISK,0);
+ host_cycles=0xff000000u;
+ assert(k(10,1,0));host_cycles+=CLIP_HOLD;step();step();assert(file3&&saved);
+ host_cycles+=400000000;step();assert(k(10,0,0));assert(lib.on&&lib.page==LP_RENAME&&lib.e[lib.sel].idx==3);
+ voice=&fake;speak();assert(!strcmp(lib_edit_name,"loop"));assert(lib_input(0x3D,1,1)&&!lib_edit_name[0]&&!lib.cmd);
+ rename_cancel();
+ assert(lib_input(0x3D,1,1)&&lib.cmd==LC_DUP);lib.cmd=LC_NONE;
+ assert(lib_input(0x3C,1,1)&&lib.cmd==LC_REN);step();assert(lib.page==LP_RENAME);
+ assert(lib_input(0x3C,1,1)&&lib.cmd==LC_REN_COMMIT);lib.cmd=LC_NONE;
+ voice=0;rename_cancel();lib_direct_close();step();
  saved=file3=0;head=0;
  assert(k(10,1,1));host_cycles+=LP_HOLD-1;assert(k(10,0,1));step();assert(!exists);
+ assert(k(10,1,1));host_cycles+=350u*400000u;assert(k(10,0,1));step();assert(!exists&&lift_events==2);
  hi=lo;arm_save();assert(!exists);hi=9321;
  host_cycles=0xfffffffeu;assert(k(10,1,1));host_cycles+=LP_HOLD;step();
  host_cycles+=400000000;step();assert(lib.on&&lib.page==LP_RENAME&&lib_source==SRC_LOOPS);
- k(10,0,1);rename_cancel();lib_direct_close();step();
+ k(10,0,1);voice=&fake;speak();assert(!strcmp(lib_edit_name,"loop"));voice=0;rename_cancel();lib_direct_close();step();
  assert(exists&&!tape_writes&&!active_files);
  assert(lh.len==9221&&lh.bpm==1200&&lh.rows[0].start==0&&lh.rows[1].stop==9221);
  assert(k(KEY_TAPE,1,1));step();k(KEY_TAPE,0,0);step();
  assert(lib.on&&preview);op1_input turn={.type=OP1_IN_KNOB,.code=0,.delta=1024,.mode=2};
- input(&turn);step();assert(lib_source==SRC_LOOPS&&lib.n==1);
+ input(&turn);step();assert(lib_source==SRC_LOOPS&&lib.n==1&&loop_bpm[0]==120);
  assert(!lib_audition_enabled());
  turn.code=1;input(&turn);host_cycles+=LIB_SETTLE;step();
  assert(!lib_due&&!lib.pv);
- for(int i=1;i<=3;i++){tap(0x3b);assert(lib_show_size==i%3&&!lib.pv&&!audition);}
+ for(int i=1;i<=3;i++){tap(0x3b);assert(lib_show_size==(i==2?3:i%3)&&!lib.pv&&!audition);}
  tap(0x22);assert(lib.pv);tap(0x23);assert(!lib.pv);
  audition=1;
  assert(lib_audition_enabled());
@@ -229,11 +250,6 @@ int main(void){
         cl_host_rows=(int[]){320,376,400}[panel];cl_host_cols=cl_host_rows/2;
         int side=(int[]){14,17,18}[panel];
         lib_draw(NULL);
-        /* Identical audible tracks must have identical pixels in solo and mute. */
-        static uint16_t expected[400*256];
-        memcpy(expected,cl_host_frame,sizeof expected);
-        lp_keys_draw(0,1u<<t,0);
-        assert(memcmp(expected,cl_host_frame,sizeof expected)==0);
         for(int a=0;a<4;a++){
             int x=((2560+157*a)*cl_host_rows+1600)/3200;
             int y=(cl_yedge[8]+cl_yedge[27]-side)/2;

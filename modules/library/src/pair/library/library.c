@@ -2,9 +2,37 @@
 /* NFP / OP-1 OG · GPL-3.0-or-later with OP-1 firmware permission.
    Derived from pcppcp (op1r) and Hundekraft TapeEdit. */
 #include "../common/base.h"
+/* Store only the results for the six rendered rows. */
+static int row_bpm[6],row_first=-1,row_source=-1;
+static void bpm_rows(void){
+ if(!beat_remote||!lib.on||!lib_direct||lib_show_size!=2||lib_due||navigating||
+    lib_source!=blue_cursor||lib.page!=LP_LIST||lib_source>SRC_LIBRARY){
+  row_first=-1;return;
+ }
+ int first=lib.sel-2;if(first>lib.n-6)first=lib.n-6;if(first<0)first=0;
+ static unsigned revision;
+ int changed=first!=row_first||row_source!=lib_source||revision!=bpm_revision;
+ revision=bpm_revision;
+ int reset=changed;
+ for(int pass=-1;pass<6;pass++){
+  int i=pass<0?lib.sel:first+pass;
+  if(i>=lib.n||i<first||i>=first+6||(pass>=0&&i==lib.sel))continue;
+  if(!reset&&row_bpm[i-first]!=-1)continue;
+  int v=-2;
+  if(lib.e[i].len>0){
+   char path[120];
+   if(!entry_path(path,lib.e[i].idx)){
+    unsigned t=beat_remote->request(path,-1,0,lib.e[i].len,BPM_BACKGROUND);
+    v=t?beat_remote->result(t):-1;
+   }
+  }
+  if(row_bpm[i-first]!=v){row_bpm[i-first]=v;changed=1;}
+ }
+ row_source=lib_source;row_first=first;
+ if(changed)op1_screen_redraw();
+}
 static volatile uint8_t pend;                           /* main loop: a tool: 1 trim, 2 cut, 0x10 + job */
 static uint8_t tape_held, taken[0x40];
-static volatile uint8_t save_hold_armed;
 static volatile uint32_t stale_at;                      /* tape + left / right (undo) was pressed: look again */
 static int32_t acc[4];
 #include "../common/record.h"
@@ -28,7 +56,7 @@ static void handoff(void){
  if(!lib.on||lib.job||lib.cmd||lib.dropping||!lib_direct||rec.state)return;
  lib_pv_stop();lib_pv_service();
  if(!editor){restore_browser();op1_toast("no clip editor");return;}
- if(editor->open_file(chosen.path,chosen.len)){lib_direct_close();tape_held=save_hold_armed=0;}
+ if(editor->open_file(chosen.path,chosen.len)){lib_direct_close();tape_held=0;}
  else restore_browser();
  op1_screen_redraw();
 }
@@ -102,12 +130,13 @@ static void lib_service(void)
         if (!ok || lib.pos >= lib.len) {
             if (lib.fd >= 0) { if (op1_file_close(lib.fd) < 0) ok = 0; lib.fd = -1; }
             if (!ok) { lib_path(p, lib.idx); op1_file_unlink(p); }
-            else { char key[16]; lib_key(key, lib.idx); op1_setting_set_str(LIB_FEATURE, key, lib_nm);
+            else { lib_path(p,lib.idx);if(beat_remote)beat_remote->request(p,-1,0,lib.len,BPM_NEW);
+                   char key[16]; lib_key(key, lib.idx); op1_setting_set_str(LIB_FEATURE, key, lib_nm);
                    op1_setting_set(LIB_FEATURE, "cliplib.last", lib.idx); mark_added(lib.idx);lib_refresh(); }
             lib.job = LJ_NONE; lib_save_reset();
             if(ok){
                 ls_done(0,lib.idx);
-            }else {op1_save_clock_word(0);op1_save_clock_show(0,-1,-3);op1_toast("not saved");}
+            }else {longsave.held=longsave.rename=0;nf_post(NF_CANCELLED);}
         }
         return;
     }
@@ -129,14 +158,40 @@ static void lib_service(void)
     }
 
 }
+#define CLIP_HOLD (SAVE_AT_MS*400000u)
+static volatile uint32_t lift_since;
+static volatile int copy_due;
+static int same_clip(void){
+ return !tape_held&&!shift_held&&!local_busy()&&!op1_tape_transport()&&!op1_tape_stefan()&&
+ op1_tape_current()==lift_bank&&op1_tape_track()==lift_track&&op1_tape_pos_get()==lift_head;
+}
 static int input(const op1_input *in)
 {
- if(in->type==OP1_IN_KNOB&&tape_held&&save_hold_armed){
-    longsave.held=0;longsave.hide=1;save_hold_armed=0;
+ if(in->type==OP1_IN_KEY&&in->code==10&&(lift_pending||lift_chord)){
+    if(in->pressed)return 1;
+    if(longsave.held)ls_release();
+    int single=lift_pending;lift_pending=lift_chord=0;
+    if(single&&in->mode==2&&!in->shift&&same_clip()){
+       if(CYCLES()-lift_since>=CLIP_HOLD)copy_due=1;
+       else if(CYCLES()-lift_since<SAVE_SHOW_MS*400000u){KEY_DISPATCH(10,1);KEY_DISPATCH(10,0);}
+    }
+    return 1;
  }
+ if(lift_pending&&in->type==OP1_IN_KNOB&&in->delta){longsave.held=0;longsave.hide=1;lift_pending=0;lift_chord=1;}
+ if(in->type==OP1_IN_KEY&&in->pressed&&(lift_pending||lift_chord)){
+    longsave.held=longsave.rename=0;longsave.hide=1;int chord=lift_pending;lift_pending=0;lift_chord=1;
+    if(in->code==KEY_SCISSORS){
+       taken[KEY_SCISSORS]=1;
+       if(chord&&in->mode==2&&!in->shift&&!shift_held){
+          if(!editor||!editor->open_tape)op1_toast("no clip editor");
+          else editor->open_tape(lift_bank,lift_track,lift_head);
+       }
+       return 1;
+    }
+ }
+
  if(in->type==OP1_IN_KEY&&longsave.held){
     if(!in->pressed&&(in->code==longsave.key||(longsave.key==10&&in->code==KEY_SHIFT))){
-        if(longsave.key==KEY_TAPE&&save_hold_armed&&ls_ms()>=SAVE_DELAY())longsave.clip=1;
         ls_release();
     }else if(in->pressed&&in->code!=longsave.key){
         longsave.held=longsave.rename=0;longsave.hide=1;
@@ -144,7 +199,7 @@ static int input(const op1_input *in)
     }
  }
  if(in->type==OP1_IN_KEY&&in->code==KEY_SHIFT)shift_held=in->pressed;
- if(in->type==OP1_IN_KEY&&in->code==KEY_TAPE&&!in->pressed)tape_held=save_hold_armed=0;
+ if(in->type==OP1_IN_KEY&&in->code==KEY_TAPE&&!in->pressed)tape_held=0;
  if(in->type==OP1_IN_KEY&&in->code<64){
     int key=in->code;
     if(key>=6&&key<=9&&!in->pressed&&taken[key]){
@@ -156,7 +211,7 @@ static int input(const op1_input *in)
         if(key==KEY_SHIFT)lp.swallow=1;
         lp.hide=1;
         if(CYCLES()-lp.since>=LP_HOLD)lp.request=LP_SAVE;
-        else if(key==0x0a&&CYCLES()-lp.since<SAVE_SHOW_MS*400000u&&in->mode==2&&!op1_tape_transport()&&!op1_tape_stefan()){
+        else if(key==0x0a&&CYCLES()-lp.since<300u*400000u /* preserve the short Shift+Lift cut window */&&in->mode==2&&!op1_tape_transport()&&!op1_tape_stefan()){
             KEY_DISPATCH(0x0a,1);KEY_DISPATCH(0x0a,0);
         }
         return key==0x0a;
@@ -175,12 +230,12 @@ static int input(const op1_input *in)
  }
  if((lp.state||lp.request||lp.held)&&in->type==OP1_IN_KNOB)return 1;
  if(editor&&editor->busy()){
-  save_hold_armed=0;
   if(in->type==OP1_IN_KEY&&!in->pressed&&in->code<64&&taken[in->code]){
    taken[in->code]=0;return 1;
   }
   return 0;
  }
+    if(lib.on&&lib.page==LP_RENAME&&lib_source!=SRC_TAPES&&!lib.cmd&&dc_input(in))return 1;
     int rr=rec_input(in);if(rr)return rr>0;
     const int open = te.t >= 0;
     const int direct = lib_direct && lib.on;
@@ -188,12 +243,15 @@ static int input(const op1_input *in)
     if(in->type==OP1_IN_KNOB&&in->code==0&&opening_list)return lib_knob(0,in->delta);
     if(in->type==OP1_IN_KNOB&&lib.on&&in->code<4)
         return lib_knob(in->code,in->delta);
-    if (in->type == OP1_IN_KNOB && tape_held) save_hold_armed = 0;
  if(in->type==OP1_IN_KNOB)return 0;
     if (in->code >= 0x40) return 0;
     const int code = in->code, sh = in->shift || shift_held;
     if(in->type==OP1_IN_KEY&&in->pressed&&!local_busy()&&!open&&in->mode==2&&!tape_held){
         if(code==0x0a)lp.armed=0;
+        if(code==10&&!sh&&!op1_tape_transport()&&!op1_tape_stefan()&&!disk_active){
+           lift_bank=op1_tape_current();lift_track=op1_tape_track();lift_head=op1_tape_pos_get();
+           ls_start(10);lift_since=longsave.start;lift_pending=1;return 1;
+        }
         if((code==0x0a&&sh)||(code==0x0b&&lp.armed&&!sh)){
             if(op1_tape_transport()||op1_tape_stefan()){taken[code]=1;op1_toast("stop tape first");return 1;}
             if(code==0x0a){ls_start(10);lp.since=longsave.start;lp.held=1;}
@@ -209,16 +267,11 @@ static int input(const op1_input *in)
     if(in->pressed)delete_stop();
     if(lib.on&&lib.page==LP_RENAME&&in->pressed&&code!=KEY_SHIFT&&
        (code<0x3B||code>0x3E)&&!lib.cmd)rename_cancel();
-    if (code != KEY_TAPE && in->pressed) save_hold_armed = 0;
     if (lib_save_direct && (lib.job || lib_save_pending) && in->pressed && code != KEY_TAPE) {
         taken[code] = 1; return 1;
     }
     if (code == KEY_TAPE) {
         if (in->pressed && lib_save_direct && lib.job) { taken[code]=1; return 1; }
-        if (!in->pressed) {save_hold_armed = 0;tape_held=0;}
-        if (in->pressed) save_hold_armed = !sh && !open && !direct && in->mode == 2 &&
-            !lib.job && !lib_save_pending && op1_tape_transport() == OP1_TAPE_STOPPED && !op1_tape_stefan();
-        if(in->pressed&&save_hold_armed)ls_start(KEY_TAPE);
         if (in->pressed && in->mode == 2 && (sh || direct)) {
             taken[code] = 1;
             if (lib.job || lib.dropping || pend || te_busy()) { op1_toast("busy"); return 1; }
@@ -250,22 +303,32 @@ static int input(const op1_input *in)
     }
  return 0;
 }
+/* A rendered copy always opens by its confirmed Library ID. */
+static int edit_saved(int id){
+    if(id<1||id>LIB_MAX||local_busy()||disk_active||op1_tape_transport()||op1_tape_stefan()||!ensure_audio())return 0;
+    longsave.held=0;longsave.source=0;longsave.saved=id;longsave.rename=1;return 1;
+}
+static const RenameLink rename_api={sizeof(RenameLink),1,edit_saved};
 static void service(void)
 {
+    nf_expire();
+    if(longsave.held && !longsave.rename && ls_ms()>=SAVE_RENAME_AT_MS)longsave.rename=1;
+    if(longsave.held && !longsave.rename)nf_count(ls_ms());else if(!delete_popup&&!lp.state&&!lp.held)nf_clear();
+    if(lift_pending&&CYCLES()-lift_since>=CLIP_HOLD){
+       lift_pending=0;lift_chord=1;copy_due=1;
+    }
+    if(copy_due){
+       copy_due=0;
+       if(!disk_active&&same_clip()&&!(editor&&editor->busy()))lib_save_prompt_range(1);
+       if(lib.job!=LJ_SAVE){longsave.held=longsave.rename=0;nf_clear();}
+    }
     lp_solo_service();
-    if(longsave.hide){longsave.hide=0;op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);}
-    if(longsave.cancel){longsave.cancel=0;op1_toast("CANCELLED");}
-    if(longsave.held&&ls_ms()>=SAVE_RENAME_AT_MS)longsave.rename=1;
-    if(save_hold_armed&&tape_held&&longsave.held){
-        int ms=ls_ms();
-        if(ms>=SAVE_DELAY()){save_hold_armed=0;longsave.clip=1;}
-        else if(ms>=SAVE_SHOW_MS){op1_save_clock_word(0);op1_save_clock_show(0,-1,save_progress(ms,SAVE_DELAY()));}
+    if(longsave.hide){longsave.hide=0;nf_clear();}
+    if(longsave.cancel){longsave.cancel=0;nf_post(NF_CANCELLED);}
+    if(longsave.saved&&!longsave.held&&!longsave.rename){
+        longsave.saved=0;nf_post(NF_SAVED);
     }
-    if(longsave.clip){
-        longsave.clip=0;op1_save_clock_show(0,-1,-1);
-        lib_save_prompt_range(1);
-    }
-    if(lp.hide){lp.hide=0;op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);}
+    if(lp.hide){lp.hide=0;nf_clear();}
     if(lp.held||lp.state||lp.request){lp_service();return;}
     if(rec.state)rec_service();
  if(returning){returning=0;restore_browser();op1_screen_redraw();return;}
@@ -281,7 +344,7 @@ static void service(void)
     lib_service();
     if(longsave.rename&&longsave.saved&&!lib.job&&!lib.on&&!local_busy()){
         int id=longsave.saved;
-        longsave.rename=longsave.saved=0;
+        longsave.held=longsave.rename=longsave.saved=0;nf_clear();
         if(op1_tape_transport()||op1_tape_stefan()||!ensure_audio())return;
         lib_prepare_list();lib_direct=1;lib_open_req(LC_LIST);lib_service();
         if(!lib.on)return;
@@ -300,7 +363,7 @@ static void event(int id, int32_t arg)
  if(id==OP1_EV_DISK||id==OP1_EV_TAPE_SWITCH||(id==OP1_EV_MODE&&arg!=2)||
     (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
     if(longsave.held)longsave.hide=1;
-    longsave.held=longsave.saved=longsave.rename=longsave.clip=0;
+    longsave.held=longsave.saved=longsave.rename=0;
     lp_clear_keys();
     if(lp.held){lp.held=0;lp.swallow=1;lp.hide=1;}
     if(lp.state||lp.request)lp.cancel=1;
@@ -310,12 +373,15 @@ static void event(int id, int32_t arg)
  if(id==OP1_EV_REGISTER){
   if(op1_disk_register(library_disk))disk_warning=1;
   published=op1_link_publish("library.ui",1,&api,sizeof api)==0;
+  if(published)op1_link_publish("library.rename",1,&rename_api,sizeof rename_api);
   return;
  }
- if(id==OP1_EV_BOOT_DONE){bind_pair();disk_booted=1;}
+ if(id==OP1_EV_BOOT_DONE){dc_bind();bind_pair();beat_bind();disk_booted=1;}
     if(id==OP1_EV_DISK)disk_active=arg;
     if(id==OP1_EV_DISK||id==OP1_EV_TAPE_SWITCH||(id==OP1_EV_MODE&&arg!=2)||
        (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
+        if(lift_pending)lift_chord=1;
+        lift_pending=copy_due=0;
         returning=0;
         delete_stop();
         if(lib.job==LJ_MOVE)rec_move_finish(0);
@@ -327,17 +393,21 @@ static void event(int id, int32_t arg)
         rec.state=R_EXIT;rec.error=4;rec_service();
     }
     if (id == OP1_EV_SERVICE) {
+        dc_service(lib.on&&lib.page==LP_RENAME&&lib_source!=SRC_TAPES&&!lib.cmd,lib_edit_name,&lib_ren_cursor);
         if(disk_booted && disk_warning && !disk_active){
             op1_toast(disk_warning==1?"disk slots full":"library incomplete");
             disk_warning=0;
         }
         service();
+        if(!disk_active&&!rec.state&&!lp.state&&!lp.request&&!lib.job&&!lib.cmd&&!lib.dropping&&!TE_USB_ACTIVE){
+            bpm_rows();
+        }
     }
-    if (id == OP1_EV_TRANSPORT && op1_tape_transport() != OP1_TAPE_STOPPED) { save_hold_armed = 0; lib_save_abort_direct(); }
+    if (id == OP1_EV_TRANSPORT && op1_tape_transport() != OP1_TAPE_STOPPED) { lib_save_abort_direct(); }
     if (id == OP1_EV_TRANSPORT && lib_direct && op1_tape_transport() != OP1_TAPE_STOPPED) { lib_pv_stop(); if (!lib.job) lib_direct_close(); }
     if (id == OP1_EV_TAPE_EDIT) lib_edit(OP1_TAPE_EDIT_OP(arg) == OP1_TAPE_DROP, OP1_TAPE_EDIT_BEFORE(arg));
     if (id == OP1_EV_TAPE_DRAINED) lib_drained();
-    if ((id == OP1_EV_MODE && arg != 2) || id == OP1_EV_TAPE_SWITCH || id == OP1_EV_DISK) { edit_request=0;save_hold_armed = 0; lib_save_abort_direct(); opening_list=0;if (req == 3) req = 0; if (lib_direct) lib_direct_close(); }
+    if ((id == OP1_EV_MODE && arg != 2) || id == OP1_EV_TAPE_SWITCH || id == OP1_EV_DISK) { edit_request=0;lib_save_abort_direct(); opening_list=0;if (req == 3) req = 0; if (lib_direct) lib_direct_close(); }
     (void)arg;
 }
 /* ---- screen (Gfx thread): a black cover over the tape screen, then the clip ---- */
@@ -435,7 +505,8 @@ static void cl_text(void *r,int x,int y,const char *str,int small,int right,int 
  * Separate fixed objects for each label: no per-frame constructors or allocation.
  * Host screenshots use our own existing atlas only, not the firmware font. */
 #ifndef OP1_HOST
-#define CL_TX_N 100
+// Six source rows, six items and six status labels.
+#define CL_TX_N 18
 static uint32_t cl_tx[CL_TX_N][OP1_TEXT_SIZE/4];
 static char cl_shown[CL_TX_N][20];
 static uint8_t cl_made[CL_TX_N];
@@ -464,14 +535,20 @@ static void lp_keys_draw(int row,unsigned mask,unsigned solo){
     const unsigned focus=solo & (0u-solo);
     for(int t=0;t<4;t++){
         const int x0=((2560+157*t)*cl_rows+1600)/3200;
-        int dim=!((focus ? focus : mask) & (1u<<t));
+        int mute=!focus && !(mask&(1u<<t));
+        int dim=focus && focus!=(1u<<t);
         const uint8_t *a=digits+t*side*side;
         for(int y=0;y<side && y0+y<cl_cols;y++)for(int x=0;x<side;x++){
             unsigned alpha=a[y*side+x];
             uint8_t rgb[4]={0,0,0,255};
-            unsigned ink=255-alpha;
-            rgb[1]=dim?66+39*ink/255:237*ink/255;
-            rgb[2]=dim?43+39*ink/255:149*ink/255;
+            if(mute){
+                if(!x||!y||x==side-1||y==side-1)alpha=150;
+                rgb[0]=rgb[1]=rgb[2]=alpha;
+            }else{
+                unsigned ink=255-alpha;
+                rgb[1]=dim?66+39*ink/255:237*ink/255;
+                rgb[2]=dim?43+39*ink/255:149*ink/255;
+            }
             cl_fb[(cl_rows-1-x0-x)*256+y0+y]=cl_565(rgb);
         }
     }
@@ -492,6 +569,10 @@ static void lib_draw(void *r)
     for(int i=first;i<n&&i<first+6;i++){h=h*33+(uint32_t)lib.e[i].len;for(int k=0;k<LIB_NAME&&lib.e[i].name[k];k++)h=h*33+(uint8_t)lib.e[i].name[k];}
     if(lib.page==LP_RENAME){h=h*33+lib_ren_cursor;for(int k=0;k<LIB_NAME&&lib_edit_name[k];k++)h=h*33+(uint8_t)lib_edit_name[k];}
     unsigned solo=lp_solo;
+    if(lib_show_size==2){
+        h=h*33+row_first;
+        for(int k=0;k<6&&first+k<n;k++)h=h*33+(lib_source==SRC_LOOPS?loop_bpm[first+k]:row_bpm[k]);
+    }
     op1_screen_hash(0,(h*33+lp.mask)*33+solo);
     cl_rect(r,0,0,320,160,cl_black);
     const uint16_t *ear=cl_rows==400?ear_400:cl_rows==376?ear_376:ear_320;
@@ -510,12 +591,12 @@ static void lib_draw(void *r)
     if(src!=lib_source)return;
     if(lib.job==LJ_SNAP){
         int pct=snap_pct;
-        cl_native(r,46,172,56,13,0,rs_writing?"restoring":snap_check?"checking":"saving",cl_green,cl_black,130);
+        cl_native(r,17,172,56,13,0,rs_writing?"restoring":snap_check?"checking":"saving",cl_green,cl_black,130);
         cl_rect(r,172,80,127,2,c_grey);
         if(pct>0)cl_rect(r,172,80,pct*127/100,2,c_green);
         return;
     }
-    if(!n){cl_native(r,40,172,12,13,0,src?"empty":"no clips",c_grey,cl_black,110);return;}
+    if(!n){cl_native(r,12,172,12,13,0,src?"empty":"no clips",c_grey,cl_black,110);return;}
     // Adapt the sbrowse.c scroll indicator to six rows.
     if(n>6 && src!=SRC_LOOPS){
         int y0=8+129*first/n, y1=8+129*(first+6)/n;
@@ -530,7 +611,7 @@ static void lib_draw(void *r)
         int ren=lib.page==LP_RENAME&&i==sel;
         const char*name=ren?lib_edit_name:lib.e[i].name;
         int offset=ren&&lib_ren_cursor>=10?lib_ren_cursor-9:0;
-        for(;j<(keys?10:ren?10:lib_show_size==2?10:lib_show_size==1?11:14)&&name[j+offset];j++)nm[j]=label_char(name[j+offset]);nm[j]=0;
+        for(;j<(keys?10:ren?10:lib_show_size>=2?10:lib_show_size==1?11:14)&&name[j+offset];j++)nm[j]=label_char(name[j+offset]);nm[j]=0;
         cl_native(r,6+k,172,12+22*k,13,0,nm,cl_green,bg,ren||!lib_show_size?130:87);
         if(keys){
             /* Native text ignores maxw. Reserve the strip even for wide names. */
@@ -545,6 +626,11 @@ static void lib_draw(void *r)
             uint8_t info[4]={166,166,166,255};
             for(int channel=0;channel<3;channel++)info[channel]+=(7*bg[channel]+10)/20;
             if(lib_show_size==2){
+                int v=first==row_first&&src==row_source?row_bpm[k]:-2;
+                if(src==SRC_LOOPS)v=loop_bpm[i];
+                if(v>0){p=put_u(s,v,1);lib_cat(p," BPM");}
+                else lib_cat(s,v==-1?"...":"-- BPM");
+            }else if(lib_show_size==3){
                 uint32_t kb=(src==SRC_TAPES?snap_bytes[i]:src==SRC_LOOPS?sizeof(loop_header)+4+(uint32_t)lib.e[i].len*8:(uint32_t)lib.e[i].len*2)/1000;
                 if(kb>=1000){p=put_u(s,kb/1000,1);*p++='.';p=put_u(p,(kb%1000)*10/1000,1);}
                 else{p=put_u(s,kb,1);}
@@ -569,8 +655,8 @@ static void draw_frame(void *r, int32_t screen)
         char text[20],*p=put_u(text,sec/60,1);*p++=':';put_u(p,sec%60,2);
         op1_screen_hash(0,0x52454300u+(h>>10)*8+rec.state);
         cl_rect(r,0,0,320,160,cl_black);
-        cl_native(r,41,12,11,13,0,"recording",cl_blue,cl_black,108);
-        cl_native(r,42,308,11,13,1,text,c_white,cl_black,70);
+        cl_native(r,13,12,11,13,0,"recording",cl_blue,cl_black,108);
+        cl_native(r,14,308,11,13,1,text,c_white,cl_black,70);
         cl_rect(r,16,80,288,1,c_grey);
         int col=(h>>10)%144;
         for(int j=0;j<144;j++){
@@ -578,20 +664,20 @@ static void draw_frame(void *r, int32_t screen)
             if(a)cl_rect(r,16+2*j,80-a,1,2*a+1,cl_green);
         }
         cl_rect(r,16+2*col,33,1,95,c_white);
-        if(rec.state==R_RUN)cl_native(r,43,12,134,13,0,"rec",c_red,cl_black,80);
-        else cl_native(r,44,12,134,13,0,rec.state==R_STOP?"saving":"ready",cl_green,cl_black,80);
+        if(rec.state==R_RUN)cl_native(r,15,12,134,13,0,"rec",c_red,cl_black,80);
+        else cl_native(r,16,12,134,13,0,rec.state==R_STOP?"saving":"ready",cl_green,cl_black,80);
         return;
     }
 
     static int was_lib; if(was_lib && !lib.on)op1_screen_redraw(); was_lib=lib.on;
-    if (lib.on) { lib_draw(r);  if(delete_popup)op1_save_clock_word("DELETING"); return; }
+    if (lib.on) { lib_draw(r);  return; }
 
 }
-static void overlay(void*r,int32_t screen){draw_frame(r,screen);}
+static void overlay(void*r,int32_t screen){draw_frame(r,screen);nf_overlay(r);}
 static void out_post(int16_t *l,int16_t *r){
  if(lib_hooked())lib_block(l,r);
  else if(editor)editor->mix(l,r);
 }
 
-static const char *const claims[] = {"key:tape:shift+tape",0};
+static const char *const claims[] = {"key:tape:shift+tape","key:tape:hold-lift",0};
 const op1_feature_t FEATURE_library={.api=OP1_FEATURE_API,.priority=603,.name="library",.event=event,.input=input,.overlay=overlay,.claims=claims};

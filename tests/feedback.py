@@ -10,10 +10,13 @@ def part(src,start,end):
     i=src.index(start)
     return src[i:src.index(end,i)]
 c=r'''
+enum { NF_FULL=10, NF_SAVED=1, NF_CANCELLED=2 };
+static int test_note;
+static void nf_post(int row){test_note=row;}
 #include <assert.h>
 #include <string.h>
 #include "plugins/gestures/gestures.h"
-static int preset,cmd,del,eligible=1,closing,clockval,kind,redraw,word,err;
+static int voice,preset,cmd,del,eligible=1,closing,clockval,kind,redraw,word,err;
 static enum gesture_action click(int editing,unsigned knob,int sh){
  return gesture_click(editing,knob,sh);
 }
@@ -35,12 +38,11 @@ static int item_pick(void){return eligible;}
 static void delete_press(int code){del=code;}
 static void op1_save_clock_show(int k,int slot,int v){kind=k;clockval=v;}
 #define OP1_TOAST_DONE 1
-static void op1_toast_kind(int k,const char*s){assert(k==1&&!strcmp(s,"SAVED"));}
 static void op1_save_clock_word(const char *w){word=!!w;}
 static int kn_fxp_reason(int r){return r;}
 static void op1_toast(int v){err=v;}
 '''
-c+=part(m,'static const gesture_api_v2 *lib_profile','static void rename_start')
+c+=part(m,'static enum gesture_action fallback_turn','static void rename_start')
 c+=part(s,'static int lib_input(', '    if(lib_source==SRC_LOOPS){\n        if(code>=6')+'return 0;}\n'
 c+=part(f,'static void save_feedback','static void sv_fill')
 c+=r'''
@@ -65,8 +67,8 @@ int main(void){
  assert(lib_input(62,1,1)&&cmd==LC_REN);
  eligible=cmd=0;assert(lib_input(62,1,1)&&!cmd);
  preset=-1;assert(!lib_profile());
- word=1;save_feedback(1,0);assert(!word&&kind==1&&clockval==-1&&!err);
- save_feedback(0,7);assert(kind==0&&clockval==-3&&err==7);
+ word=1;save_feedback(1,0);assert(test_note==NF_SAVED&&!word&&kind==1&&clockval==-1&&!err);
+ save_feedback(0,7);assert(kind==0&&clockval==-1&&err==7&&test_note==NF_FULL);
 }
 '''
 with tempfile.TemporaryDirectory() as t:

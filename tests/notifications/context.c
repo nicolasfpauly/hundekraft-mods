@@ -4,6 +4,7 @@
 #define OP1_FEATURE_H
 typedef struct {int x,y;} op1_pt;
 static uint32_t now;
+static int rings;
 static int green,red,strokes,wordEnd,badgeStart,badgeEnd,clockStart;
 #define NFP_NOW() now
 int op1_save_clock(int*a,int*b){assert(0);}
@@ -15,8 +16,10 @@ int op1_dev_scale(void){return 1024;}
 void op1_raster_line(void*r,op1_pt*a,op1_pt*b,int width,const uint8_t*c){
  assert(a->x>0&&a->x<320*1024&&b->x>0&&b->x<320*1024);
  assert(a->y>0&&a->y<160*1024&&b->y>0&&b->y<160*1024);
+ if(c[0]==105 && width==1536*28/15)rings++;
+
  int lo=a->x<b->x?a->x:b->x,hi=a->x>b->x?a->x:b->x;
- if(c[0]==215){if(hi>wordEnd)wordEnd=hi;}
+ if(c[0]==215){assert(a->y>=73094&&b->y>=73094);if(hi>wordEnd)wordEnd=hi;}
  else if(c[0]==105){if(lo<badgeStart)badgeStart=lo;if(hi>badgeEnd)badgeEnd=hi;}
  else if(c[0]==255||(c[1]==237&&c[2]==145)){if(lo<clockStart)clockStart=lo;}
  green+=(c[1]==237&&c[2]==145);red+=c[0]==255;strokes++;
@@ -43,8 +46,9 @@ int main(void){
  }
  for(int k=NI_FX;k<=NI_SEQD;k++){
    for(int row=0;row<NF_FULL;row++){
-     wordEnd=badgeEnd=0;badgeStart=clockStart=320*1024;
+     rings=wordEnd=badgeEnd=0;badgeStart=clockStart=320*1024;
      nf_draw_kind(&now,row,195,k);
+     assert(rings==(k>=NI_SEQ?64:0));
      assert(wordEnd && wordEnd<badgeStart && badgeStart<badgeEnd && badgeEnd<clockStart);
      assert((clockStart<320*1024)==(row!=NF_CANCELLED));
    }

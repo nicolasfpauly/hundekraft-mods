@@ -1,4 +1,4 @@
-/* Library 0.5.6, OP-1 R246 / HK beta 27. GPL-3.0-or-later with OP-1 permission.
+/* Library 0.5.4, OP-1 R246 / HK beta 27. GPL-3.0-or-later with OP-1 permission.
  * Four planar lanes per block. Audio consumes only published RAM blocks.
  * All file and tape operations run in SERVICE. No native clipboard mutation. */
 #define LP_ROOT "/yaffs2/user/loops"
@@ -8,12 +8,12 @@
 #define LP_HOLD (SAVE_DELAY()*400000u)
 /* Input marks intent. SERVICE alone opens lists and shows completion. */
 static struct {
-    volatile int key, held, rename, cancel, hide, clip;
+    volatile int key, held, rename, cancel, hide;
     uint32_t start;
     int saved, source;
 } longsave;
 static void ls_start(int key){
-    longsave.saved=longsave.rename=longsave.clip=0;
+    longsave.hide=longsave.cancel=longsave.saved=longsave.rename=0;
     longsave.start=CYCLES();longsave.key=key;longsave.held=1;
 }
 static unsigned ls_ms(void){return (CYCLES()-longsave.start)/400000u;}
@@ -27,8 +27,7 @@ static void ls_release(void){
     }
 }
 static void ls_done(int src,int idx){
-    op1_save_clock_word("SAVED");
-    op1_save_clock_show(0,-1,0);op1_save_clock_show(0,-1,-2);
+    nf_clear();
     longsave.source=src;longsave.saved=idx;
 }
 enum { LP_IDLE, LP_SAVE, LP_CHECK, LP_WRITE };
@@ -87,6 +86,7 @@ static int lp_header(int fd){
     return lp_read(fd,&lh,sizeof lh) && lp_valid_header(op1_file_seek(fd,0,2)) &&
         op1_file_seek(fd,sizeof lh,0)==(int)sizeof lh;
 }
+static uint16_t loop_bpm[LIB_MAX];
 static void lp_scan(void){
     char path[48],key[16];
     lib.n=0;lib.sel=0;page_skip=0;lib_source=SRC_LOOPS;lp.mask=15;
@@ -99,6 +99,7 @@ static void lp_scan(void){
         if(!valid)continue;
         int i=lib.n;
         lib.e[i].idx=id;lib.e[i].len=lh.len;
+        loop_bpm[i]=(lh.bpm>0&&lh.bpm<10000)?(lh.bpm+5)/10:0;
         lp_key(key,id);
         if(op1_setting_get_str(LIB_FEATURE,key,lib.e[i].name,LIB_NAME+1)<=0)
             lib_cat(lib.e[i].name,lh.label);
@@ -275,16 +276,17 @@ static void lp_finish(const char *error){
             op1_tape_tool_edit(t,lp.base,lp.base+lh.len,0);
     }
     if(!error&&!saving)lp.armed=0;
-    lp.started=0;lp.state=LP_IDLE;lp.cancel=0;
-    op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);
-    if(saving&&!error)ls_done(SRC_LOOPS,lp.slot);else op1_toast(error?error:"loop dropped");op1_screen_redraw();
+    if(error){longsave.held=longsave.rename=0;nf_clear();}
+    int cancelled=lp.cancel&&!lp.started;lp.started=0;lp.state=LP_IDLE;lp.cancel=0;
+    nf_clear();
+    if(saving&&!error)ls_done(SRC_LOOPS,lp.slot);else if(error&&cancelled)nf_post(NF_CANCELLED);else if(error)op1_toast(error);else nf_post(NF_WRITING);op1_screen_redraw();
 }
 static void lp_service(void){
     if(lp.held){
         uint32_t elapsed=CYCLES()-lp.since;
         if(elapsed>=LP_HOLD){lp.swallow=1;lp.held=0;lp.request=LP_SAVE;}
         else if(elapsed>=SAVE_SHOW_MS*400000u){
-            op1_save_clock_word(0);op1_save_clock_show(0,-1,save_progress(elapsed/400000u,SAVE_DELAY()));
+            nf_count(elapsed/400000u);
         }
     }
     if(!lp.state&&lp.request){
@@ -303,8 +305,9 @@ static void lp_service(void){
     }
     int n=lp_count(lp.pos),size=n*8,at=lp.base+lp.pos;
     int16_t *buf=lib_direct_rb;
-    op1_save_clock_word(lp.state==LP_SAVE?0:lp.state==LP_CHECK?"REVIEW":"WRITING");
-    op1_save_clock_show(0,-1,320-(int)((unsigned)lp.pos/(1+lh.len/320)));
+    if(lp.state!=LP_SAVE){
+        nf_meter(lp.state==LP_CHECK?NF_REVIEW:NF_WRITING,(unsigned)lp.pos/(1+lh.len/64));
+    }
     if(lp.state==LP_SAVE){
         for(int t=0;t<4;t++)if(op1_tape_read(t,at,n,buf+t*n)!=n){lp_finish("read failed");return;}
         if(op1_file_write(lp.fd,buf,size)!=size){lp_finish("write failed");return;}

@@ -11,7 +11,7 @@
 #define LIB_CB_MAX 3969000                   /* the clipboard's 90 s */
 #define LIB_DIR "/yaffs2/user/cliplib"
 #define LIB_FEATURE "tapeedit"
-enum { LC_NONE, LC_LIST, LC_SAVE, LC_LAST, LC_PRESET, LC_LIFT, LC_DROP, LC_REPLACE };
+enum { LC_NONE, LC_LIST, LC_SAVE, LC_LAST, LC_PRESET, LC_LIFT, LC_DROP, LC_REPLACE, LC_RENDER };
 enum { LJ_NONE, LJ_SAVE, LJ_LOAD, LJ_PRESET, LJ_LIFT, LJ_REPLACE };
 #define LIB_PRESET_DIR "/yaffs2/user/audio/preset_synth/sampler"   /* the folder the sampler entry lists */
 #define LIB_SAMPLE_MAX 264592                /* the sampler buffer (6 s) */
@@ -131,7 +131,7 @@ static void lib_save_abort_direct(void)
     if (lib_save_pending) { lib_save_reset();  return; }
     if (lib.job == LJ_SAVE) {
         if (lib.fd >= 0) { char p[64]; op1_file_close(lib.fd); lib.fd = -1; lib_path(p,lib.idx); op1_file_unlink(p); }
-        lib.job = LJ_NONE; lib_save_reset(); op1_toast("save cancelled");
+        lib.job = LJ_NONE; lib_save_reset(); nf_post(NF_CANCELLED);
     }
 }
 
@@ -139,7 +139,7 @@ static void lib_save_done(const char *text, int ok)
 {
     if (!lib_save_pending) return;
     lib_save_pending = 0;
-    if (!ok || !lib_save_valid()) { if (ok) op1_toast("clip changed"); lib_save_reset(); return; }
+    if (!ok || !lib_save_valid()) { if(!ok)nf_post(NF_CANCELLED);if (ok) op1_toast("clip changed"); lib_save_reset(); return; }
     int k = 0; for (; text[k] && k < LIB_NAME; k++) lib_nm[k] = text[k];
     lib_nm[k] = 0;
     if (!lib_trim(lib_nm)) { op1_toast("name?"); lib_save_reset(); return; }
@@ -159,7 +159,7 @@ static void lib_save_done(const char *text, int ok)
 }
 static const char lib_chars[] = "abcdefghijklmnopqrstuvwxyz0123456789-_ ";
 #include "inline_name.h"
-static void lib_save_prompt_range(int direct)
+static void lib_save_prompt_range(int direct,int auto_name)
 {
     if (lib.job || lib_save_pending || lib.dropping || te_busy() || (te.t==EDIT_TRACK&&edit_failed) ||
         op1_tape_transport() != OP1_TAPE_STOPPED || op1_tape_stefan()) {
@@ -191,10 +191,10 @@ static void lib_save_prompt_range(int direct)
     for(int n=2;n<=LIB_MAX+1&&lib_taken(lib_suggest,-1);n++){
         lib_suggest[8]='-';lib_u(lib_suggest+9,n);
     }
-    if(direct||(track==EDIT_TRACK&&!voice)){lib_save_done(lib_suggest,1);return;}
+    if(auto_name||direct||(track==EDIT_TRACK&&!voice)){lib_save_done(lib_suggest,1);return;}
     if(!lib_name_open("save clip",lib_suggest,lib_save_done))lib_save_reset();
 }
-static void lib_save_prompt(void) { if(te.t==EDIT_TRACK)te_stop_key();lib_save_prompt_range(0); }
+static void lib_save_prompt(void) { if(te.t==EDIT_TRACK)te_stop_key();lib_save_prompt_range(0,0); }
 
 /* ---- save the selection as a sampler preset (REC): name, then <sampler dir>/<name>.raw and the synth_user row ---- */
 static void lib_preset_path(char *p, const char *name) { p = lib_cat(p, LIB_PRESET_DIR "/"); p = lib_cat(p, name); lib_cat(p, ".raw"); }

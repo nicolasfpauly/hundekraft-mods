@@ -86,6 +86,7 @@ static int playable_folder(const char *name){
 #include "snapshot.h"
 #include "../library/loops.h"
 static void browse_scan(int src,int action){
+    bpm_revision++;
     int i=lib.sel;
     if(src==SRC_LOOPS){lp_scan();return;}
     if(src==SRC_TAPES){snap_scan(0);return;}

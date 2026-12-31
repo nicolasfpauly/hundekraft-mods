@@ -1,6 +1,6 @@
 {
   "name": "browser",
-  "version": "0.6.6",
+  "version": "0.6.11",
   "kind": "feature",
   "cold": true,
   "symbol": "FEATURE_browser",

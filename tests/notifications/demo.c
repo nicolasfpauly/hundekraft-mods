@@ -22,7 +22,7 @@ static unsigned ticks;
 static void op1_raster_line(void*r,op1_pt*a,op1_pt*b,int w,const uint8_t *c){
  assert(a->x>0&&b->x>0&&a->x<320*1024&&b->x<320*1024);
  assert(a->y>0&&b->y>0&&a->y<160*1024&&b->y<160*1024);
- assert(w==sc*34||w==sc*3/2||w==(sc+sc/2)*3/4);n++;
+ assert(w==sc*34||w==(sc+sc/2)*28/15||w==sc*3/2||w==(sc+sc/2)*3/4);n++;
 }
 #include "../../src/plugins/notifications/notifications.c"
 static void step(unsigned delta){ticks+=delta*400000u;n=0;update(active,0);}

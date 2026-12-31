@@ -38,8 +38,8 @@ static void check_fixed(void){
    lt.rate=lt.rawrate=65536;
    edges[0].a=-44000;edges[0].b=-600;edges[1].a=89000;edges[1].b=132000;
    for(int j=0;j<2;j++){
-    edges[j].bin=460;edges[j].done=43000;
-    for(int a=0;a<96;a++)edges[j].pk[a]=100*exp(-((a+3*j)%23)/9.0);
+    edges[j].ready=94;edges[j].bin=460;edges[j].done=43000;
+    for(int a=0;a<96;a++)edges[j].pk[a]=65*exp(-((a+3*j)%23)/9.0);
    }
    if(i==3){te.s1=88000;lt_trim(1,200,0);assert(lt.flash&&te.s1==88200);}
    lt_draw(NULL);
@@ -65,11 +65,64 @@ static void check_fixed(void){
     shift_held=1;lt_draw(NULL);shift_held=0;
     te.s0=te.head=0;te.s1=te.a1;lt.rate=lt.rawrate=65536;
    }
+   if(out&&!panel&&getenv("CLIP_CONTEXT")){
+    int saved_base=tape_base,saved_start=next_start;
+    next_start=edges[1].a=104000;edges[1].b=147000;
+    tape_base=88200;lt.zoom=-3;lt.pin=2;lt.pin_zoom=lt.zoom;
+    lt.pin_focus=lt.focus==2?te.s1:te.head;
+    lt.pan_mid=i==0?-10000:84000;
+    if(i>=2){lt_speed(-30);assert(lt_length()==104000);}
+    if(i==3)lt_speed(-24);
+    if(i!=2)lt.flash=0;info_alpha=0;
+    lt_draw(NULL);
+    next_start=saved_start;edges[1].a=89000;edges[1].b=132000;
+    lt.view_lock=lt.rest=lt.pin=lt.duration=0;lt.rate=lt.rawrate=65536;tape_base=saved_base;
+   }
    if(out&&!panel)for(int y=0;y<160;y++)for(int u=0;u<320;u++){
     unsigned v=pixel_at(u,y);
     fputc((v>>11)*255/31,out);fputc(((v>>5)&63)*255/63,out);fputc((v&31)*255/31,out);
    }
   }
+  int old_left=context_left,old_right=context_right;
+  context_left=-44000;context_right=132000;tape_base=88200;
+  lt_reset();te.head=44100;lt_draw(NULL);
+  lt_pan(-65536);lt_draw(NULL);assert(lt.view_mid==-44000);
+  lt_pan(65536);lt_draw(NULL);assert(lt.view_mid==132000);
+  lt_turn_once(8,70,0);lt_draw(NULL);assert(lt.view_mid==132000);
+  knob_open(2,-2048,0);lt_draw(NULL);assert(lt.view_mid==132000);
+  assert(te.head==44100&&!te.s0&&te.s1==88200);
+  lt_reset();lt.rate=lt.rawrate=49152;lt.zoom=-3;
+  te.head=44100;lt_draw(NULL);lt_pan(1024);lt_draw(NULL);
+  int seam=lt_x(89000,lt.view_mid,lt_span());
+  assert(pixel_at(seam+10,42)==pixel_at(seam+8,42)&&!pixel_at(seam+10,46));
+  assert(pixel_at(seam+10,130)==pixel_at(seam+8,130)&&!pixel_at(seam+10,126));
+  assert(pixel_at(seam+2,44)&&pixel_at(seam+2,128));
+  int cut=lt_x(lt_out(),lt.view_mid,lt_span());
+  assert(pixel_at(cut+5,42)&&!pixel_at(cut+5,46));
+  int centre_before=lt.view_mid,end_before=lt_out();
+  lt.magnetic=0;lt_trim(0,4096,0);lt_draw(NULL);
+  assert(lt_out()==end_before&&lt.view_mid==centre_before&&lt_in()>0);
+  assert(pixel_at(seam+10,42)==pixel_at(cut+5,42));
+  int in=lt_in(),duration=lt_length();
+  k(0x3c,1,0);knob_open(1,-2048,0);k(0x3c,0,0);lt_draw(NULL);
+  assert(lt_in()<in&&lt_length()==duration&&te.s0==4096&&te.s1==88200);
+  int prev=previous_end,next=next_start;
+  previous_end=-600;next_start=89000;
+  lt_reset();lt.zoom=-3;te.head=44100;lt_draw(NULL);
+  lt_move(-2048);lt_draw(NULL);assert(lt_in()==previous_end&&lt.flash);
+  int contact=lt_x(previous_end,lt.view_mid,lt_span());
+  assert(pixel_at(contact,80)==cl_565(c_white));
+  assert(pixel_at(contact+2,44)&&pixel_at(contact+2,128));
+  lt_trim(0,2500,0);lt_trim(0,-3000,0);lt_draw(NULL);
+  assert(lt_in()==previous_end&&lt.flash&&lt.snap==te.s0);
+  lt_reset();lt.zoom=-3;te.head=44100;lt_draw(NULL);
+  lt_turn(2,5,0);lt_draw(NULL);assert(lt_out()==next_start);
+  contact=lt_x(next_start,lt.view_mid,lt_span());
+  assert(pixel_at(contact,80)==cl_565(c_white));
+  host_cycles+=100000001u;lt_draw(NULL);
+  assert(!lt.flash&&pixel_at(contact,80)!=cl_565(c_white));
+  previous_end=prev;next_start=next;
+  context_left=old_left;context_right=old_right;tape_base=0;
   edges[0].a=edges[0].b=edges[1].a=edges[1].b=0;
   for(int ref=160;ref<=260;ref+=100){
    cl_rect(NULL,0,0,320,160,cl_black);
@@ -104,14 +157,14 @@ static void check_fixed(void){
   }
   lt_reset();te.head=44100;lt.zoom=12;lt_draw(NULL);
   int before_pan=lt.frame_mid;
-  assert(k(0x3c,1,0));assert(lt.green_down);
-  knob_open(1,2048,0);lt_draw(NULL);
+  assert(k(0x3d,1,0));assert(lt.white_down);
+  knob_open(2,2048,0);lt_draw(NULL);
   assert(lt.frame_mid>before_pan);
   int parked=lt.frame_mid;
-  assert(k(0x3c,0,0));lt_draw(NULL);
-  assert(!lt.green_down&&lt.frame_mid==parked);
+  assert(k(0x3d,0,0));lt_draw(NULL);
+  assert(!lt.stretch&&!lt.white_down&&lt.frame_mid==parked);
   assert(te.head==44100&&te.s0==0&&te.s1==88200&&!lt.fi&&!lt.fo);
-  k(0x3c,1,0);knob_open(1,-2048,0);k(0x3c,0,0);lt_draw(NULL);
+  k(0x3d,1,0);knob_open(2,-2048,0);k(0x3d,0,0);lt_draw(NULL);
   assert(lt_distance(lt.frame_mid-before_pan)<=1);
   lt_reset();lt.grid=2;lt.zoom=-6;tape_base=88200;
   lt_draw(NULL);

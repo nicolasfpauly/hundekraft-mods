@@ -103,9 +103,8 @@ static inline void nf_draw_kind(void *r,unsigned row,unsigned ms,unsigned contex
         int origin=x+run[0]*16;
         for(unsigned j=0;j<g[1];j++){
             const int16_t *s=nf_lines[g[0]+j];
-            int dx=s[2]-s[0],dy=s[3]-s[1];
-            int ex=dy?0:dx>0?768:-768,ey=dx?0:dy>0?768:-768;
-            nf_line(r,origin+s[0]*16-ex,y+s[1]*16-ey,origin+s[2]*16+ex,y+s[3]*16+ey,lw,nf_ink);
+            /* Shared endpoints already meet. Extending axis-aligned strokes leaves spurs. */
+            nf_line(r,origin+s[0]*16,y+s[1]*16,origin+s[2]*16,y+s[3]*16,lw,nf_ink);
         }
     }
     if(!indicator)return;

@@ -76,9 +76,18 @@ static void cl_text(void *r,int x,int y,const char *str,int small,int right,int 
     for(int i=0;i<n;i++){
         unsigned k=(unsigned char)str[i];if(k<32||k>=96)k='?';
         const cl_glyph *g=gs+k-32;
+        // Only the Shift legends use the large atlas. Zero introduces a transparent run.
+        const uint8_t *stream=alpha+g->offset;
+        unsigned skip=0;
         int height=small==2?g->h+2:g->h;
         for(int yy=0;yy<height;yy++)for(int xx=0;xx<g->w;xx++){
-            unsigned a=alpha[g->offset+(yy*g->h/height)*g->w+xx];if(!a)continue;
+            unsigned a;
+            if(small){a=alpha[g->offset+(yy*g->h/height)*g->w+xx];if(!a)continue;}
+            else{
+                if(skip){skip--;continue;}
+                a=*stream++;
+                if(!a){skip=*stream++-1;continue;}
+            }
             uint8_t c[4];
             for(int j=0;j<3;j++)c[j]=(uint8_t)((fg[j]*a+bg[j]*(255-a)+127)/255);
             c[3]=255;cl_rect(r,x+xx,y+yy,1,1,c);

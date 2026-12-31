@@ -1,11 +1,13 @@
 /* NFP audio pair v1. Main loop opens files synchronously; never retain the supplied path.
    Only the shared output callback runs on the audio thread. Tables are frozen by HK. */
 #include "../../op1_link.h"
+typedef struct {uint32_t size,version; int (*open)(int);} RenameLink;
 typedef struct {
  uint32_t size,version;
  int (*busy)(void);
  int (*open_file)(const char *path,int samples);
  void (*mix)(int16_t*,int16_t*);
+ int (*open_tape)(int bank,int track,int head);
 } EditorAPI;
 typedef struct {
  uint32_t size,version;

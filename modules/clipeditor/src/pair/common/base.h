@@ -25,6 +25,8 @@ static int host_lift_events;
 #define CYCLES() host_cycles
 static uint32_t host_cycles;
 #endif
+#define NFP_NOW() CYCLES()
+#include "../../shared/notification_status.h"
 #define KEY_TAPE 0x04
 #define KEY_SHIFT 0x26
 #define KEY_SCISSORS 0x0C

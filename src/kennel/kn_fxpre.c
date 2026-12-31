@@ -634,6 +634,7 @@ const kn_fxp_ops_t kn_fxp_impl = { h_find_type, kn_pk_id, kn_pk_name, kn_pk_type
 /* ================= the OP-1 side ================= */
 #include "../op1_synth.h"
 #include "../op1_feature.h"
+#include "../shared/notification_status.h"
 #include "../op1_link.h"
 #include "../plugins/gestures/gesture_api.h"
 #include "../op1_feature_lfo.h"
@@ -816,12 +817,14 @@ static void save_feedback(int kind,int status)
 {
     /* HK's clock word alphabet has neither S nor A. */
     op1_save_clock_word(0);
-    op1_save_clock_show(kind,-1,status ? -3 : -1);
+    op1_save_clock_show(kind,-1,-1);
+    if(status){nf_post(NF_FULL);}
     if(status)op1_toast(kn_fxp_reason(status));
-    else op1_toast_kind(OP1_TOAST_DONE,"SAVED");
+    else nf_post(NF_SAVED);
 }
 static void sv_fill(int k, int pos, const char *live, const fxpos_t *f, const lfopos_t *l)   /* sv: the live row's value */
 {
+    nf_select(KN_FXP_KIND+k);
     sv.k = (uint8_t)k; sv.pos = (uint8_t)pos;
     scpy(sv.type, live, KN_FXP_TYPE);
     sv.val[0] = 0;
@@ -867,8 +870,8 @@ int kn_fxp_save(int k, int pos, const char *row_type, int row_len)   /* KeyHandl
         const int n = kn_pk_find_type(k, live, slen(live), &f);   /* (factory presets don't count) */
         int own = n;
         for (int i = f; i < f + n; i++) own -= is_fac(c_id[i]);
-        if (own >= KN_FXP_PER_TYPE) { op1_toast(kn_fxp_reason(KN_FXP_E_TYPE_FULL)); return 1; }
-        if (k < KN_PK_SEQS && nrows - nfac >= KN_FXP_MAX) { op1_toast(kn_fxp_reason(KN_FXP_E_FULL)); return 1; }
+        if (own >= KN_FXP_PER_TYPE) { nf_select(KN_FXP_KIND+k);nf_post(NF_FULL); return 1; }
+        if (k < KN_PK_SEQS && nrows - nfac >= KN_FXP_MAX) { nf_select(KN_FXP_KIND+k);nf_post(NF_FULL); return 1; }
     }
     sv_fill(k, pos, live, &f, &l);
     sv_initial[0] = 0;
@@ -925,14 +928,14 @@ static kn_hk_t hk;                                                /* the held ke
 static volatile uint32_t press_tag, hd_start, hd_long_release;
 static uint32_t seen_tag;
 static int hd_target_seen;
-static void hd_hide(void) { if (hd_clock) { op1_save_clock_show(hd_kind, -1, -1); op1_save_clock_word(0); } hd_clock = 0; }
+static void hd_hide(void) { nf_clear();hd_clock=0; }
 static struct { uint8_t k, pos; int32_t id; char name[KN_FXP_NAME + 1], type[KN_FXP_TYPE + 1]; } hn;   /* the preset a hold saved */
 /* NFP 0.2 - native browser handoff. Only KeyHandler opens the type list.
  * Never send a rename to an unverified row. Do not reload or apply a sound.
  * The first refresh resets a remembered green cursor to row zero. */
-enum { NF_IDLE, NF_OPEN, NF_FIRST, NF_FULL, NF_CHECK };
+enum { NF_IDLE, NF_OPEN, NF_FIRST, FX_NAME_FULL, NF_CHECK };
 static volatile uint8_t nf_phase, nf_inflight;
-static int nf_age, nf_sorted=-1, nf_origin, nf_screen, nf_side;
+static int fx_name_age, nf_sorted=-1, nf_origin, nf_screen, nf_side;
 static uint32_t nf_tag;
 static int nf_mine(void) {
     op1_preset_ref ref;
@@ -948,7 +951,7 @@ static void nf_stop(void) {
 }
 static int nf_rows(int k,const char*t,int len,int *first) {
     int n=kn_pk_find_type(k,t,len,first);
-    if(n && (nf_phase==NF_FIRST || nf_phase==NF_FULL) && k==hn.k && sneq(t,len,hn.type) &&
+    if(n && (nf_phase==NF_FIRST || nf_phase==FX_NAME_FULL) && k==hn.k && sneq(t,len,hn.type) &&
        kn_pk_id(k,*first)==hn.id) return 1;
     return n;
 }
@@ -969,7 +972,7 @@ static void hold_name(void) {
     c_id[first]=hn.id;scpy(c_name[first],hn.name,KN_PK_NAMEC);
     ck=hn.k;nf_sorted=hn.k;
     nf_origin=CUR_MODE;nf_screen=CUR_SCREEN;nf_side=BANK_DRUM();nf_tag=press_tag;
-    nf_age=0;nf_inflight=0;nf_phase=NF_OPEN;
+    fx_name_age=0;nf_inflight=0;nf_phase=NF_OPEN;
 }
 #ifndef NFP_TEST
 #define NF_DISPATCH ((void (*)(int,int))0x019B6C74)
@@ -989,7 +992,7 @@ static void nf_refresh(void) {
         if(nf_phase==NF_FIRST){
             if(!nf_mine()){nf_stop();return;}
             /* fxp_key rebuilds after staged(). Keep the one-row view for this pass. */
-            nf_phase=NF_FULL;
+            nf_phase=FX_NAME_FULL;
         } else if(nf_phase==NF_CHECK){
             if(!nf_mine()){nf_stop();return;}
             nf_stop();
@@ -1005,9 +1008,9 @@ static void nf_service(void){
         }
         return;
     }
-    if(++nf_age>600){nf_stop();op1_toast("saved - rename later");return;}
+    if(++fx_name_age>600){nf_stop();op1_toast("saved - rename later");return;}
     if(nf_inflight)return;
-    if(nf_phase==NF_FULL)nf_phase=NF_CHECK;
+    if(nf_phase==FX_NAME_FULL)nf_phase=NF_CHECK;
     nf_inflight=1;
     if(!kn_kq_push(REFRESH_KEY,REFRESH_STATE))nf_inflight=0;
 }
@@ -1019,7 +1022,7 @@ static int hold_save(int k, int pos)                              /* 1 saved (hn
     if (k == KN_PK_FX) { pos_get(pos, &f); live = pos_name(&f); }
     else if (k == KN_PK_LFO) { lfo_get(pos, &l); live = lfo_name(&l); }
     else live = seq_name(k - KN_PK_SEQS);
-    if (!live || op1_text_entry_open()) { op1_toast(live?"name entry busy":"nothing to save"); op1_save_clock_show(hd_kind, -1, -3); return 0; }
+    if (!live || op1_text_entry_open()) { op1_toast(live?"name entry busy":"nothing to save"); nf_post(NF_FULL); return 0; }
     char name[KN_FXP_NAME + 1], msg[KN_FXP_NAME + 36];
     int r = kn_pk_next_name(k, live, name) ? KN_FXP_E_DB : KN_FXP_OK;
     if (!r) {
@@ -1028,14 +1031,14 @@ static int hold_save(int k, int pos)                              /* 1 saved (hn
         if (k >= KN_PK_SEQS) { const int n = kn_sp_encode(k - KN_PK_SEQS, VALP, KN_PK_PAT); val = n > 0 ? VALP : 0; }
         r = val ? kn_pk_add(k, live, name, val, 0) : KN_FXP_E_DB;
     }
-    if (r) { op1_toast(kn_fxp_reason(r)); op1_save_clock_show(hd_kind, -1, -3); return 0; }
+    if (r) { op1_toast(kn_fxp_reason(r)); nf_post(NF_FULL); return 0; }
     remember(k, k >= KN_PK_SEQS ? 0 : pos, name, live);
     hn.k = (uint8_t)k; hn.pos = (uint8_t)(k >= KN_PK_SEQS ? 0 : pos);
     scpy(hn.name, name, KN_FXP_NAME); scpy(hn.type, live, KN_FXP_TYPE);
     hn.id = kn_pk_lookup(k, live, name);
     { char *o = msg; for (const char *c = "saved "; *c; c++) *o++ = *c; for (const char *c = name; *c; c++) *o++ = *c; *o = 0; }
     const int can = hn.id >= 0;
-    if (!can) op1_toast_kind(OP1_TOAST_DONE, msg);
+    if (!can) nf_post(NF_SAVED);
     return can;
 }
 static int hd_elapsed;
@@ -1056,7 +1059,8 @@ static void hold_service(void)
         int cancelled=!code && hd_code && !hd_done && hd_clock &&
             tag==seen_tag && save_cancel(hd_elapsed,HOLD_MS);
         hd_hide();
-        if(cancelled)op1_toast("CANCELLED");
+        if(cancelled)nf_post(NF_CANCELLED);
+        else if(!code && hd_code && hd_done==1 && tag==seen_tag){nf_post(NF_SAVED);hd_done=2;}
         hd_code=0;return;
     }
     if (tag!=seen_tag) {
@@ -1069,9 +1073,9 @@ static void hold_service(void)
 
     const int k = kn_hold_target(code, hd_pre, mode, CUR_SCREEN);
     if (k<0 && !hd_target_seen && mode==hd_pre && ms<500) return;
-    if (k>=0) hd_target_seen=1;
+    if (k>=0){hd_target_seen=1;nf_select(KN_FXP_KIND+k);}
     if (k >= 0 && hd_done == 1 && ms >= hd_saved_ms && ms - hd_saved_ms < HOLD_NAME) {
-        /* Leave the saved tick visible until rename. */
+        nf_count(ms);
         return;
     }
     if (k < 0 || hd_done) {
@@ -1104,14 +1108,13 @@ static void hold_service(void)
         hd_done = hold_save(k >= KN_PK_SEQS ? KN_PK_SEQS + pos : k, k >= KN_PK_SEQS ? 0 : pos) ? 1 : 2;
         hd_saved_ms = HOLD_MS;
         if(hd_done==1){
-            save_feedback(hd_kind,0);
-            if(tag!=press_tag || (!op1_key_held_ms(code)&&hd_long_release!=tag))hd_done=2;
+            if(tag!=press_tag || (!op1_key_held_ms(code)&&hd_long_release!=tag)){nf_post(NF_SAVED);hd_done=2;}
+            else nf_count(ms);
         }
         return;
     }
     if (step == KN_HOLD_CLOCK) {
-        op1_save_clock_word(0);
-        op1_save_clock_show(hd_kind, -1, save_progress(ms,HOLD_MS));
+        nf_count(ms);
         hd_clock = 1;
     }
 }
@@ -1179,8 +1182,9 @@ void kn_fxp_service(void)                                         /* main loop, 
     const int op = rq.op;
     if (op) {
         const int r = op == 1 ? kn_pk_rename(rq.k, rq.id, rq.to) : kn_pk_delete(rq.k, rq.id);
-        if (op == 2) op1_save_clock_show(0, -1, r ? -3 : -2);
-        if (r || op == 1) op1_toast(r ? kn_fxp_reason(r) : "renamed");   /* a delete's popup said DELETING and ticked: no toast, as sounds */
+        nf_select(KN_FXP_KIND+rq.k);
+        if(r)op1_toast(kn_fxp_reason(r));
+        else nf_post(op==1?NF_RENAMED:NF_DELETING);
         rq.op = 0;
     }
     ld_read();

@@ -51,7 +51,7 @@ static void rec_move_finish(int ok){
     if(!ok&&item.out>=0)op1_file_unlink(item.dest);
     item.fd=item.out=-1;
     if(ok)rec_refresh(item.dest+sizeof(RECORD_DIR));
-    lib.job=LJ_NONE;op1_toast(ok?"renamed":"not renamed");
+    lib.job=LJ_NONE;if(ok)nf_post(NF_RENAMED);else op1_toast("not renamed");
 }
 static void rec_move_step(void){
     int n=item.frames*2-item.pos;
@@ -125,23 +125,27 @@ static void lib_ren_done(const char *text,int ok){
     if(item.src==SRC_TAPES){
         if(item.idx<1||item.idx>8||lib_nm[0]==' '||blen(lib_nm)>10){op1_toast("check name");return;}
         snap_label(item.idx,lib_nm);
-        op1_toast(same_name(snap_names[item.idx],lib_nm)?"renamed":"not renamed");return;
+        if(same_name(snap_names[item.idx],lib_nm))nf_post(NF_RENAMED);else op1_toast("not renamed");return;
     }
     if(item.src==SRC_LOOPS){
         if(lib_taken(lib_nm,item.idx)){op1_toast("name taken");return;}
         char key[16];lp_key(key,item.idx);op1_setting_set_str(LIB_FEATURE,key,lib_nm);
-        lib_cat(lib.e[lib.sel].name,lib_nm);op1_toast("renamed");return;
+        char check[LIB_NAME+1];if(op1_setting_get_str(LIB_FEATURE,key,check,sizeof check)<=0||!same_name(check,lib_nm)){nf_post(NF_CANCELLED);return;}
+        lib_cat(lib.e[lib.sel].name,lib_nm);nf_post(NF_RENAMED);return;
     }
     if(item.src==SRC_RECORD){rec_move_start();return;}
     if(lib_taken(lib_nm,item.idx)){op1_toast("name taken");return;}
     char key[16];lib_key(key,item.idx);op1_setting_set_str(LIB_FEATURE,key,lib_nm);
-    lib_refresh();op1_toast("renamed");
+    char check[LIB_NAME+1];int stored=op1_setting_get_str(LIB_FEATURE,key,check,sizeof check)>0&&same_name(check,lib_nm);
+    lib_refresh();nf_post(stored?NF_RENAMED:NF_CANCELLED);
 }
 static int32_t acc[4];
-#include "../../plugins/gestures/gesture_api.h"
+#include "../../plugins/gestures/gestures.h"
+static enum gesture_action fallback_turn(unsigned i){return i<4?g_turn[i]:G_NONE;}
 static const gesture_api_v2 *lib_profile(void){
+    static const gesture_api_v2 local={sizeof local,2,gesture_click,fallback_turn,gesture_apply};
     const gesture_api_v2 *g=op1_link_get(GESTURE_LINK,2,sizeof *g);
-    return g && g->version==2 && g->size>=sizeof *g && g->click && g->turn && g->apply ? g : 0;
+    return g && g->version==2 && g->size>=sizeof *g && g->click && g->turn && g->apply ? g : (voice && lib_source!=SRC_TAPES ? &local : 0);
 }
 static void lib_apply(const gesture_api_v2 *g,enum gesture_action action,int steps){
     int cap=lib_source==SRC_TAPES?11:LIB_NAME+1;
@@ -154,7 +158,7 @@ static void rename_start(void){
     lib_cat(lib_edit_name,lib.e[lib.sel].name);
     int k=blen(lib_edit_name);lib_ren_cursor=k?k-1:0;
     for(int i=0;i<4;i++)acc[i]=0;
-    lib.page=LP_RENAME;op1_edit_owns_turns(1);
+    dc_close();lib.page=LP_RENAME;op1_edit_owns_turns(1);
     op1_screen_redraw();
 }
 static void rename_cancel(void){
@@ -181,17 +185,17 @@ static void delete_service(void){
        (delete_held&&!item_current()))delete_stop();
     uint32_t elapsed=CYCLES()-red_at;
     if(!red_down||!delete_held||elapsed<160000000u){
-        if(delete_popup){op1_save_clock_show(0,-1,-1);op1_save_clock_word(0);delete_popup=0;}
+        if(delete_popup){nf_clear();delete_popup=0;}
         return;
     }
-    op1_save_clock_word("DELETING");
+
     if(elapsed<800000000u){
         delete_popup=1;
-        op1_save_clock_show(0,-1,320-(int)((elapsed-160000000u)/2000000u));
+        nf_meter(NF_DELETING,(elapsed-160000000u)/10000000u);
         return;
     }
     delete_popup=0;
-    if(!delete_held||!red_down){op1_save_clock_show(0,-1,-1);return;}
+    if(!delete_held||!red_down){nf_clear();return;}
     delete_stop();
-    op1_save_clock_show(0,-1,lib_delete()?-2:-3);
+    nf_post(lib_delete()?NF_DELETING:NF_CANCELLED);
 }

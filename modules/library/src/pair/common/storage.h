@@ -1,7 +1,7 @@
 /* TAPEEDIT clip library: clips saved as /yaffs2/user/cliplib/<n>.raw (16-bit mono, n 1..LIB_MAX), their names in the
  * settings "tapeedit.clip.<n>", the clip loaded last in "tapeedit.cliplib.last". Inside the editor: S1 loads the clip
  * loaded last, S2 saves the selection (or the clip) under a name, S3 shows the list (blue picks, PLAY previews, T1 loads
- * into the clipboard, Shift + green renames with Gestures 0.4, holding red deletes). op1r 81's clip library (pcppcp, tape/te_fw.c) on kennel's services:
+ * into the clipboard, green renames, holding red deletes). op1r 81's clip library (pcppcp, tape/te_fw.c) on kennel's services:
  * op1_file_*, op1_setting_*_str, op1_clipboard_write / _slot, the preview through the second output hook.
  * Copyright (C) 2026 pcppcp (op1r-src); kennel side Copyright (C) 2026 Hundekraft. GPL-3.0-or-later with the OP-1
  * firmware permission (see LICENSE and NOTICE).
@@ -9,6 +9,8 @@
  * file, setting and clipboard call runs on the main loop (lib_service). */
 #define LIB_MAX 64
 #define LIB_NAME 14
+#define DC_ID 1
+#include "dict_client.h"
 #define LIB_CB_MAX 3969000                   /* the clipboard's 90 s */
 #define LIB_DIR "/yaffs2/user/cliplib"
 #define LIB_FEATURE "tapeedit"
@@ -35,6 +37,10 @@ static volatile uint8_t lib_direct, lib_source, blue_cursor;
 static int blue_remainder;
 static void lp_clear_keys(void);
 static void reset_source(void){lp_clear_keys();blue_cursor=0;blue_remainder=0;lib_source=0;}
+static int next_info(int current){
+ int next=(current+1)%4;
+ return next==2&&!beat_remote?3:next;
+}
 static volatile uint8_t lib_show_size=0,opening_list;
 static void lib_prepare_list(void){
     reset_source();lib_show_size=0;opening_list=1;
@@ -68,8 +74,10 @@ static int32_t lib_size(int idx)                         /* samples in the file,
     const int32_t n = op1_file_seek(fd, 0, 2); op1_file_close(fd);
     return n < 0 ? -1 : n / 2;
 }
+static unsigned bpm_revision;
 static void lib_refresh(void)
 {
+    bpm_revision++;
     int n = 0;
     for (int i = 1; i <= LIB_MAX; i++) {
         char k[16], nm[LIB_NAME + 2]; lib_key(k, i);
@@ -147,7 +155,7 @@ static void lib_save_abort_direct(void)
     if (lib_save_pending) { lib_save_reset();  return; }
     if (lib.job == LJ_SAVE) {
         if (lib.fd >= 0) { char p[64]; op1_file_close(lib.fd); lib.fd = -1; lib_path(p,lib.idx); op1_file_unlink(p); }
-        lib.job = LJ_NONE; lib_save_reset(); op1_toast("save cancelled");
+        lib.job = LJ_NONE; lib_save_reset(); nf_post(NF_CANCELLED);
     }
 }
 
@@ -363,29 +371,32 @@ static int lib_input(int code, int pressed, int sh)
         if(g){
             enum gesture_action a=g->click(1,code-0x3b,sh);
             if(a==G_CONFIRM){op1_edit_owns_turns(0);lib_open_req(LC_REN_COMMIT);}
-            else if(a==G_CANCEL)rename_cancel();
+            else if(a==G_CANCEL){rename_cancel();nf_post(NF_CANCELLED);}
             else lib_apply(g,a,0);
             return 1;
         }
         if(code==0x3C){op1_edit_owns_turns(0);lib_open_req(LC_REN_COMMIT);}
         else if(code==0x3D){lib_edit_name[0]=0;lib_ren_cursor=0;op1_screen_redraw();}
-        else if(code!=0x3B)rename_cancel();
+        else if(code!=0x3B){rename_cancel();nf_post(NF_CANCELLED);}
+        return 1;
+    }
+    /* Keep reel controls separate. Editing above owns confirm and clear. */
+    if(sh && code==0x3C && lib_source!=SRC_TAPES){
+        if(item_pick())lib_open_req(LC_REN);
+        return 1;
+    }
+    if(sh && code==0x3D && lib_source!=SRC_TAPES){
+        if(lib_source!=SRC_LOOPS && lib.sel<lib.n && lib.e[lib.sel].len>0){
+            lib_pv_stop();lib_open_req(LC_DUP);
+        }
         return 1;
     }
     if(g){
         enum gesture_action a=g->click(0,code-0x3b,sh);
-        /* Profiles before 0.4 assigned both green presses to rename.
-           Keep their Shift+green duplicate shortcut outside loops. */
-        int modern=g->click(0,G_WHITE,1)==G_DUPLICATE;
-        int reserved=code==0x3c&&(lib_source==SRC_TAPES||(!modern&&sh&&lib_source!=SRC_LOOPS));
-        if(a==G_DUPLICATE && lib_source!=SRC_TAPES && lib_source!=SRC_LOOPS){
-            if(lib.sel<lib.n && lib.e[lib.sel].len>0){lib_pv_stop();lib_open_req(LC_DUP);}
-            return 1;
-        }
+        int reserved=code==0x3c&&lib_source==SRC_TAPES;
         if(!reserved&&(a==G_GRID||a==G_RENAME)&&item_pick()){
             lib_open_req(LC_REN);return 1;
         }
-        if(modern && sh && code==0x3c && lib_source!=SRC_TAPES)return 1;
         if(lib_source==SRC_TAPES && sh && code==0x3e){
             if(item_pick())lib_open_req(LC_REN);
             return 1;
@@ -408,7 +419,7 @@ static int lib_input(int code, int pressed, int sh)
         }else if(code==0x22)lib_pv_start();
         else if(code==0x23)lib_pv_stop();
         else if(code==0x2f)lib_open_req(LC_CLOSE);
-        else if(code==0x3b){lib_show_size=(lib_show_size+1)%3;op1_screen_redraw();}
+        else if(code==0x3b){lib_show_size=next_info(lib_show_size);op1_screen_redraw();}
         else if(!g&&code==0x3e&&sh){if(item_pick())lib_open_req(LC_REN);}
         else if(code==0x3e&&!sh)red_press();
         else if(code==0x3d)lib_open_req(LC_RESET);
@@ -420,7 +431,7 @@ static int lib_input(int code, int pressed, int sh)
             else if(lib_direct){rs_slot=lib.e[lib.sel].idx;rs_choice=0;acc[1]=0;rs_menu=1;op1_screen_redraw();}
         }
         else if(code==0x3E&&!sh)red_press();
-        else if(code==0x3B){lib_show_size=(lib_show_size+1)%3;op1_screen_redraw();}
+        else if(code==0x3B){lib_show_size=next_info(lib_show_size);op1_screen_redraw();}
         else if(code==0x3D&&sh)lib_open_req(LC_REEL_INFO);
         else if(code==0x3D){lib.sel=0;op1_screen_redraw();}
         else if(code==0x2F||code==0x09||code==0x3E)lib_open_req(LC_CLOSE);
@@ -430,7 +441,7 @@ static int lib_input(int code, int pressed, int sh)
     if(code==0x3E){if(!sh)red_press();return 1;}
     if(!g&&code==0x3C&&!sh&&item_pick()){lib_open_req(LC_REN);return 1;}
     if (code==0x2F || code==0x09) {lib_pv_stop();lib_open_req(LC_CLOSE);return 1;}
-    if (code==0x3B) {lib_show_size=(lib_show_size+1)%3;op1_screen_redraw();return 1;}
+    if (code==0x3B) {lib_show_size=next_info(lib_show_size);op1_screen_redraw();return 1;}
 
     if (code==0x0B) {lib_pv_stop();lib_open_req(LC_DROP);return 1;}
     if (code==0x0C) return 1;
@@ -440,13 +451,11 @@ static int lib_input(int code, int pressed, int sh)
             if(code==0x3C&&!sh)request_source(NAV_ENTER);
             return 1;
         }
-        if(code==0x3C&&sh){lib_pv_stop();lib_open_req(LC_DUP);return 1;}
         if(code!=0x22&&code!=0x23&&code!=0x0A&&code!=0x06)return 1;
     }
     if (code==0x22) { if(!lib.pv)lib_pv_start();else lib.pv=lib.pv==1?2:1;return 1;}
     if (code==0x23) {lib_pv_stop();return 1;}
     if (code==0x0A || code==0x06) lib_open_req(LC_LOAD);
-    else if(code==0x3C&&sh)lib_open_req(LC_DUP);
     return 1;
 }
 static int lib_knob(int knob, int delta)

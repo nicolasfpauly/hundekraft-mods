@@ -9,7 +9,7 @@ static int owns,saved,cancel;
 static const char lib_chars[]="abcdefghijklmnopqrstuvwxyz0123456789-_ ";
 static void op1_edit_owns_turns(int v){owns=v;}
 static void op1_screen_redraw(void){}
-static void dc_close(void){} /* No active Dictate session in the rename harness. */
+static void dc_close(void){}
 #include "pair/common/inline_name.h"
 static int linked,clicks,turns,applies;
 static enum gesture_action test_click(int e,unsigned k,int sh){clicks++;return gesture_click(e,k,sh);}

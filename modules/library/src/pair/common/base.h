@@ -22,10 +22,13 @@
 #define KEY_DISPATCH ((void (*)(int, int))0x019B6C74)    /* KeyHandler::dispatch_key: the stock key, no filters */
 #define CYCLES() op1_cycles()
 #else
-#define KEY_DISPATCH(c, p) ((void)(c), (void)(p))
+static int lift_events;
+#define KEY_DISPATCH(c, p) ((void)(p),lift_events+=((c)==10))
 #define CYCLES() host_cycles
 static uint32_t host_cycles;
 #endif
+#define NFP_NOW() CYCLES()
+#include "../../shared/notification_status.h"
 #define KEY_TAPE 0x04
 #define KEY_SHIFT 0x26
 #define KEY_SCISSORS 0x0C
@@ -119,6 +122,7 @@ static volatile uint8_t shift_held;
 #include "inbox.h"
 static char *xcat(char *p,const char*s){while(*s)*p++=*s++;*p=0;return p;}
 #include "reel_disk.h"
+#include "tempo_api.h"
 #include "storage.h"
 
 #ifdef OP1_HOST

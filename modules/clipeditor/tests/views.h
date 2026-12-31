@@ -49,7 +49,7 @@ static void check_views(void){
   int step=(88200+(1<<g)/2)>>g;
   assert(lt_mark(1)==step);
   int in=88200-tape_base,outpos=in+88200/(1<<g);
-  te.s0=in-edit_step()-44;te.s1=outpos+edit_step()+44;lt.focus=0;
+  lt.duration=lt.rest=lt.offset=0;te.s0=in-edit_step()-44;te.s1=outpos+edit_step()+44;lt.focus=0;
   lt_turn(0,1,1);assert(te.s0==in);
   lt_turn(3,-1,1);assert(te.s1==outpos);
   assert(lt_nearest(te.s1)==te.s1);
