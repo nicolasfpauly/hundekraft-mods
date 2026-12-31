@@ -1,0 +1,2 @@
+{"name":"cue","version":"0.1.4","author":"nfp","kind":"feature","symbol":"FEATURE_cue","loadable":true,"sources":["cue.c"],
+"claims":["key:tape:tape+s1","key:tape:tape+s2","key:tape:tape+s3","key:tape:tape+s4","key:tape:tape+s5","key:tape:tape+s6","key:tape:tape+s7","key:tape:tape+s8"]}

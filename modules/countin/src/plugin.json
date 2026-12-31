@@ -1,0 +1,73 @@
+{
+  "name": "countin",
+  "kind": "feature",
+  "symbol": "FEATURE_countin",
+  "loadable": true,
+  "sources": [
+    "countin_feature.c"
+  ],
+  "claims": [
+    "tape.metro",
+    "shortcut:countin",
+    "key:tempo:red-push",
+    "key:tape:mic+rec"
+  ],
+  "settings": [
+    {
+      "id": "armkey",
+      "hint": "Shift + REC, then PLAY for a count-in. MIC + REC waits for sound.",
+      "group": "TAPE",
+      "slot": 7,
+      "label": "ARMED REC",
+      "type": "choice",
+      "default": 2,
+      "choices": [
+        {
+          "label": "PLAY"
+        },
+        {
+          "label": "KEY"
+        },
+        {
+          "label": "COUNT IN"
+        }
+      ],
+      "help": "PLAY starts immediately. KEY starts with a note. COUNT IN counts before recording when you press PLAY."
+    },
+    {
+      "id": "threshold",
+      "group": "TAPE",
+      "slot": 8,
+      "label": "THRESHOLD",
+      "type": "choice",
+      "default": 2,
+      "choices": [
+        {
+          "label": "-48 DB"
+        },
+        {
+          "label": "-42 DB"
+        },
+        {
+          "label": "-36 DB"
+        },
+        {
+          "label": "-30 DB"
+        },
+        {
+          "label": "-24 DB"
+        },
+        {
+          "label": "-18 DB"
+        },
+        {
+          "label": "-12 DB"
+        }
+      ],
+      "hint": "MIC + REC starts on sound. Lower values pick up quieter sounds.",
+      "help": "Input peak needed for MIC + REC. Start at -36 dB. Independent of REC + metronome."
+    }
+  ],
+  "version": "0.1.0",
+  "author": "Hundekraft / nfp"
+}

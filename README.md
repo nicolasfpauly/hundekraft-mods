@@ -10,6 +10,13 @@ HK 3.4 · experimental
 
 ## Controls
 
+### Tape · HK 3.4 beta 32 standard
+
+| Plugin | Controls | Setup |
+| --- | --- | --- |
+| [Cue 0.1.4](dist/cue.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#cue) | Hold Tape and a sound key to assign a number. Tap the key to jump or double-tap to loop the section. Hold Tape alone for the overview. | [Markers on, Scenes off](modules/cue/) |
+| [Count-in 0.1.0](dist/countin.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#countin) | Set Armed Rec to COUNT IN. Press Shift + REC, release, then Play. Mic + REC waits for sound. | [Keep the factory copy in place](modules/countin/) |
+
 ### Save and rename
 
 Use these beta 27 versions together. The source, tests and downloads for this set are on the default branch.

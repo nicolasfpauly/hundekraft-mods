@@ -6,6 +6,8 @@ If you’re working on HK 3.5, these are the source files behind the [NFP guide]
 
 | Module | Source | What to check when porting |
 | --- | --- | --- |
+| Cue 0.1.4 | [Source, badges and tests](modules/cue/) | 3.4 β32. Check Tape shortcuts, marker persistence and redraw on short display buffers. |
+| Count-in 0.1.0 | [Source and tests](modules/countin/) | 3.4 β32. Check the factory override, first recording beat and live input threshold. |
 | Clip Editor 0.3.16 | [Editor and save logic](https://github.com/nicolasfpauly/clipeditor.knl/tree/main/src/pair/clipeditor) | 3.4 β27. Check Lift timing, clip boundaries and replacement on a scratch tape. Use the standard build. |
 | Library 0.5.6 | [Browser and loops](https://github.com/nicolasfpauly/library.knl/tree/main/src/pair/library) · [Storage](https://github.com/nicolasfpauly/library.knl/tree/main/src/pair/common) | 3.4 β27. Check disk registration, FAT access and four-track loop metadata. |
 | Transfer 2.0.0 | [Plugin](https://github.com/nicolasfpauly/transfer.knl/tree/main/src/plugins/transfer) · [USB changes](https://github.com/nicolasfpauly/transfer.knl/tree/main/firmware) | 3.4 β27 **requires the USB bridge**. Review the firmware changes separately. Third-party voice samples have separate credits in the README. |
