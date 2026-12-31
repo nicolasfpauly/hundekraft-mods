@@ -48,11 +48,13 @@ Use these three experimental builds together on stock HK 3.4 beta 27. In rename 
 
 ### Notifications
 
-Use the centre popup for saves, sound edits and clip replacement. HK system messages such as plugin load failures stay at the bottom of the screen.
+![Four OP-1 notifications with the FX, LFO, sequencer and Library symbols](images/notifications.png)
 
-[Notifications 0.1.1](dist/notifications.knl?raw=true) · [Controls and native popup API](src/plugins/notifications/README.md) · [Shared header](src/shared/notifications.h) · [Animated guide](https://nicolasfpauly.github.io/Qennel/knl/#notifications)
+The word comes first, followed by the context symbol and a countdown or tick. The shared renderer runs on standard HK 3.4 beta 32.
 
-Open Shift + Help, then press T4 until the demo appears. The demo is optional. It never writes a sound or a clip.
+[Integration and controls](src/plugins/notifications/README.md) · [Renderer](src/shared/notifications.h) · [Visual demo 0.2.0](dist/notifications.knl?raw=true)
+
+Open Shift + Help and press T4 until the demo appears. The demo never writes a sound or a clip.
 
 ### Other plugins
 

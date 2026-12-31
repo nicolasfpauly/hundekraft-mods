@@ -36,7 +36,7 @@ These paths are relative to this repository. Start with the manifest in each plu
 | Gestures 0.4.0 | [Shared profile](src/plugins/gestures) | Check both linked and standalone controls. Test with Browser, FX Presets, Library and Clip Editor. |
 | Scale v3 | [Scale](src/plugins/scale) | The guide’s layout depends on the modified Notes menu. |
 | Trigguard 2.0.1 | [Switch filter and display](src/plugins/trigguard) | Test repeated presses, short dropouts, release and held modifiers. |
-| Notifications 0.1.1 | [Shared header](src/shared/notifications.h) · [Demo](src/plugins/notifications) | Prefer the native save clock where supported. The custom graphics are a reconstruction. |
+| Notifications 0.2.0 | [Shared header](src/shared/notifications.h) · [Demo](src/plugins/notifications) | Contextual popup renderer and read-only demo for HK 3.4 beta 32. |
 
 ## Checks before a port
 

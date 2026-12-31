@@ -1,4 +1,4 @@
-/* HK 3.4 beta 27. Visual test only. No filesystem, save clock or tape calls. */
+/* HK 3.4 beta 32. Visual test only. No filesystem, save clock or tape calls. */
 #ifndef NF_TEST
 #include "op1_synth.h"
 #endif
@@ -7,7 +7,8 @@
 static const int32_t unit[9]={1024,0,0,0,1024,0,0,0,1024};
 static uint32_t title[OP1_TEXT_SIZE/4],help[OP1_TEXT_SIZE/4];
 static int ready;
-static const char *const labels[]={"01  saving","02  saved","03  cancelled","04  replace","05  deleting","06  overwriting","07  review","08  writing","09  full"};
+static const char *const labels[]={"01  saving","02  saved","03  cancelled","04  replace","05  deleting","06  overwriting","07  review","08  writing","09  renaming","10  renamed","11  full"};
+static const unsigned contexts[NF_COUNT]={NI_FX,NI_LFO,NI_DRUM,NI_LIBRARY,NI_LIBRARY,NI_SYNTH,NI_LIBRARY,NI_LIBRARY,NI_SEQ,NI_SEQ,NI_FX};
 static volatile unsigned command;
 static unsigned last,row,ms,carry,automatic,reference,paused;
 static int label=-1,footer=-1;
@@ -45,11 +46,11 @@ static void update(void *scr,int dt){
     int status=reference?3:paused?2:automatic?1:0;
     if(label!=top){label=top;op1_text_set(title,reference?"r246  saving":labels[row]);}
     if(footer!=status){footer=status;op1_text_set(help,reference?"reference   /   white to return":paused?"paused   /   orange to resume":automatic?"auto   /   blue to select":"manual   /   green for auto");}
-    unsigned phase=reference?0:ms>=2200?300:row==NF_CANCELLED||row==NF_FULL?1:row==NF_SAVED?(ms>=192?100:ms/8):ms<1600?ms/25:ms>=1792?100:64+(ms-1600)/8;
+    unsigned phase=reference?0:ms>=2200?300:row==NF_CANCELLED||row==NF_FULL?1:(row==NF_SAVED||row==NF_RENAMED)?(ms>=192?100:ms/8):ms<1600?ms/25:ms>=1792?100:64+(ms-1600)/8;
     op1_screen_hash(scr,0x4e000000u|(top<<16)|(status<<12)|phase);
     op1_screen_draw(scr,dt);
     void *r=op1_raster();if(!r)return;
-    if(reference)nf_art(r,1);else nfp_notify_draw(r,row,ms);
+    if(reference)nf_art(r,1);else nf_draw_kind(r,row,ms,contexts[row]);
     op1_text_draw(title,r,unit);op1_text_draw(help,r,unit);
 }
 #ifndef NF_TEST
