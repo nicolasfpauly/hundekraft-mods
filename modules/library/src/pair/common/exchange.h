@@ -190,16 +190,39 @@ static void dx_import(int kind){
     dx_error("folder scan",dx_root[kind]);
 }
 #include "files_disk.h"
+static int dx_disarm(void){
+    op1_setting_set(LIB_FEATURE,"diskready72",0);
+    if(!op1_setting_get(LIB_FEATURE,"diskready72",0))return 1;
+    dx_error("disk state",0);return 0;
+}
 static void library_disk(int in){
+    /* Only HK owns the temporary image. Retry inside this callback, never
+       retain an open device or run a delayed import on another tape. */
+    enum { DX_MOUNT_FAILED=5 };
+    if(disk_warning==DX_MOUNT_FAILED)disk_warning=0;
     if(!disk_warning)dx_notice=0;
     generation=(uint32_t)op1_setting_get(LIB_FEATURE,"diskgen",0);
-    int armed=generation&&op1_setting_get(LIB_FEATURE,"diskready",0)==generation;
-    if(!in||armed)op1_setting_set(LIB_FEATURE,"diskready",0);
-    if(op1_setting_get(LIB_FEATURE,"diskready",0)){dx_error("disk state",0);return;}
-    if(kn_fat_mount(&iv,&kn_img_dev)){dx_error("disk mount",0);return;}
+    int armed=generation&&op1_setting_get(LIB_FEATURE,"diskready72",0)==generation;
+    /* A new export supersedes the previous visit even if its mount fails. */
+    if(!in&&!dx_disarm())return;
+    int r=0;
+    for(int attempt=0;attempt<3;attempt++){
+        r=kn_fat_mount(&iv,&kn_img_dev);
+        if(r!=KN_FAT_E_IO)break;
+    }
+    if(r){
+        dx_error(r==KN_FAT_E_IO?"disk read":r==KN_FAT_E_NOFS?"disk format":"disk mount",
+                 in?"import":"export");
+        disk_warning=DX_MOUNT_FAILED;
+        return;
+    }
     if(lib.job||lp.state||rec.state||lib.dropping)dx_error("library busy",0);
     else if(in){
-        if(armed&&!disk_warning)dx_reconcile();
+        /* Consume once, only when the image is available and before edits. */
+        if(armed){
+            if(disk_warning||!dx_disarm())return;
+            dx_reconcile();
+        }
         dx_import(DX_CLIP);dx_import(DX_REC);dx_import(DX_LOOP);dx_files(1);
     }else{
         generation=(generation&0x3fffffff)+1;
@@ -210,7 +233,7 @@ static void library_disk(int in){
         if(journal<0||!dx_dir("/library"))disk_warning=2;
         for(int i=0;i<4;i++)if(!dx_dir(dx_root[i])||!guard_dir(dx_root[i],1))disk_warning=2;
         dx_bank(DX_CLIP,1);dx_recordings(0);dx_bank(DX_LOOP,1);
-        dx_files(0);dx_recovered();
+        dx_files(0);
         if(journal>=0&&op1_file_close(journal))disk_warning=2;
         journal=-1;
     }
@@ -218,8 +241,8 @@ static void library_disk(int in){
     if(!in&&!disk_warning){
         op1_setting_set(LIB_FEATURE,"diskrows",rows);
         if(op1_setting_get(LIB_FEATURE,"diskrows",-1)==rows)
-            op1_setting_set(LIB_FEATURE,"diskready",generation);
-        if(op1_setting_get(LIB_FEATURE,"diskready",0)!=generation)disk_warning=2;
+            op1_setting_set(LIB_FEATURE,"diskready72",generation);
+        if(op1_setting_get(LIB_FEATURE,"diskready72",0)!=generation)disk_warning=2;
     }
     if(disk_warning==2)disk_warning=in?3:4;
 }

@@ -1,4 +1,4 @@
-# Library 0.7.1
+# Library 0.7.3
 
 [Controls and current release](https://github.com/nicolasfpauly/library.knl)
 
@@ -10,6 +10,6 @@ Press **Shift + COM → T3 (DISK)**. Open `library` in Finder. Rename or delete 
 
 Add WAV or AIFF samples to `files`, including subfolders. Library converts them to 44.1 kHz mono, up to 90 seconds. Use a new name to import a different sound. Removing a whole folder leaves its contents on the OP-1.
 
-**Eject the volume in Finder before leaving DISK.** Library applies changes on exit or restart. A file conflict leaves the original in place. Check Qennel’s device log for details.
+**Eject the volume in Finder before leaving DISK.** Library retries a failed disk read twice. Check Qennel’s device log if an edit fails.
 
-Deleted audio stays on the OP-1 and appears in `library/recovered` on the next DISK visit. To restore a file, copy it into the original folder, remove the numeric prefix and choose an unused name. Recovery copies use internal storage and are never purged automatically.
+Finder deletions are permanent once synced. If Library detects older recovery copies, the first **Shift + Tape** after startup offers to clear those archives. Press **Shift + T1** to permanently remove them or **T2** to keep them for now.

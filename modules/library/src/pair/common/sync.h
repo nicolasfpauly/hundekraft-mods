@@ -10,7 +10,7 @@ typedef struct {
 } DxRow;
 static DxRow dx;
 static int journal=-1;
-static uint32_t generation,serial,rows;
+static uint32_t generation,rows;
 static char guard[148];
 #ifndef OP1_HOST
 extern void kn_log_line(const char *,const char *);
@@ -73,14 +73,6 @@ static int dx_same(const char *a,const char *b){
 static char *dx_leaf(char *s){
     char *p=s;while(*s)if(*s++=='/')p=s;return p;
 }
-static int dx_archive(int fd){
-    char dst[96];
-    op1_file_mkdir(DX_BIN);
-    char *p=lib_u(lib_cat(dst,DX_BIN "/"),generation);
-    p=lib_u(lib_cat(p,"-"),++serial);
-    lib_cat(lib_cat(p,"-"),dx_leaf(dx.fat));
-    return dx_copy(fd,dst);
-}
 static int dx_move(int fd,const char *fresh){
     char key[16],path[120],old[48],name[48],check[48];
     int bank=dx.kind==DX_CLIP||dx.kind==DX_LOOP;
@@ -114,7 +106,9 @@ static int dx_move(int fd,const char *fresh){
         if((p-path)+n+4>=120)return 0;
         lib_cat(lib_cat(p,name),".raw");
         if(!dx_copy(fd,path))return 0;
-    }else if(!dx_archive(fd))return 0;
+    }
+    /* Missing individual file, guarded folder and verified source.
+       No disk-derived path is passed to unlink. */
     dx_reason="remove failed";
     if(op1_file_close(fd))return -1;
     if(op1_file_unlink(dx.path))return -1;
@@ -188,7 +182,6 @@ static void dx_reconcile(void){
     int n=op1_file_seek(fd,0,2);
     if(n<0||n%sizeof dx||n/sizeof dx!=op1_setting_get(LIB_FEATURE,"diskrows",-1))
         dx_error("index size",0);
-    serial=0;
     /* A bad index disables the whole batch. An individual conflict does not
        prevent an independent, verified change later in the same session. */
     for(int pass=0;pass<2&&!disk_warning;pass++){

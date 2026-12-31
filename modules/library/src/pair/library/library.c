@@ -50,6 +50,7 @@ static int ensure_audio(void){
 }
 static const LibraryAPI api={sizeof api,1,local_busy,ensure_audio,back,browse};
 #include "../common/exchange.h"
+#include "../common/legacy_purge.h"
 static void handoff(void){
  if(!edit_request)return;
  edit_request=0;
@@ -167,6 +168,7 @@ static int same_clip(void){
 }
 static int input(const op1_input *in)
 {
+ if(purge_input(in))return 1;
  if(in->type==OP1_IN_KEY&&in->code==10&&(lift_pending||lift_chord)){
     if(in->pressed)return 1;
     if(longsave.held)ls_release();
@@ -333,6 +335,7 @@ static void service(void)
     if(lp.held||lp.state||lp.request){lp_service();return;}
     if(rec.state)rec_service();
  if(returning){returning=0;restore_browser();op1_screen_redraw();return;}
+    int manual_list=req==3;
     if (req == 3) {
         req = 0;
         if (op1_tape_transport() != OP1_TAPE_STOPPED || op1_tape_stefan()) op1_toast("stop tape first");
@@ -343,6 +346,7 @@ static void service(void)
         }
     }
     lib_service();
+    if(manual_list&&lib.on&&lib_direct&&lib.page==LP_LIST)purge_offer();
     if(longsave.rename&&longsave.saved&&!lib.job&&!lib.on&&!local_busy()){
         int id=longsave.saved;
         longsave.held=longsave.rename=longsave.saved=0;nf_clear();
@@ -384,6 +388,7 @@ static void event(int id, int32_t arg)
         if(lift_pending)lift_chord=1;
         lift_pending=copy_due=0;
         returning=0;
+        purge_state=P_OFF;
         delete_stop();
         if(lib.job==LJ_MOVE)rec_move_finish(0);
         if(lib.page==LP_RENAME)rename_cancel();
@@ -399,6 +404,7 @@ static void event(int id, int32_t arg)
             op1_toast(disk_warning==1?"disk slots full":dx_notice?dx_notice:disk_warning==4?"export incomplete":"sync incomplete");
             disk_warning=0;
         }
+        purge_step();
         service();
         if(!disk_active&&!rec.state&&!lp.state&&!lp.request&&!lib.job&&!lib.cmd&&!lib.dropping&&!TE_USB_ACTIVE){
             bpm_rows();
@@ -560,6 +566,19 @@ static void lib_draw(void *r)
     if (!cl_init(r)) return;
     /* Draws pixels outside the firmware's SVG tree: feed HK's frame-skip hash.
        Include every visible value, including the inline name and cursor. */
+    if(purge_state){
+        op1_screen_hash(0,0x70100000u+purge_state*65536u+purge_left);
+        cl_rect(r,0,0,320,160,cl_black);
+        lib_cat(lib_u(s,purge_left)," OLD ARCHIVES");
+        cl_text(r,20,20,s,2,0,284,cl_blue,cl_black);
+        cl_text(r,20,51,purge_state==P_ERASE?"DELETING":"DELETE FOREVER?",2,0,284,cl_green,cl_black);
+        if(purge_state==P_ASK){
+            cl_text(r,20,97,"SHIFT + T1  DELETE",1,0,284,cl_green,cl_black);
+            cl_text(r,20,122,"T2  KEEP",1,0,284,cl_blue,cl_black);
+            purge_drawn=1;
+        }
+        return;
+    }
     uint32_t h=0x434c0300u;
     h=h*33+rs_menu;h=h*33+rs_choice;h=h*33+rs_writing;h=h*33+snap_pct;h=h*33+snap_check;h=h*33+lib.job;h=h*33+blue_cursor;h=h*33+lib_source;h=h*33+lib.sel;h=h*33+lib.n;h=h*33+lib.page;h=h*33+lib_show_size;
     /* Hash exactly the window we render, including inline changes. */

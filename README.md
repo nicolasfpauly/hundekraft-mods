@@ -26,7 +26,7 @@ Use these four notification updates together on standard HK 3.4 beta 32. Gesture
 | [Browser](dist/browser.knl?raw=true) | 0.6.11 | Hold a sound key for 2 s to save or 3 s to rename |
 | [FX Presets](dist/fxpresets.knl?raw=true) | 0.4.7 | Hold T3, T4 or Seq on the relevant page |
 | [Gestures](dist/gestures.knl?raw=true) | 0.4.0 | Shift + green to edit or confirm, orange to cancel |
-| [Library](dist/library.knl?raw=true) | 0.7.1 | Shift + Tape to browse, hold Lift to save a clip or Shift + Lift to save a loop · [Finder sync](modules/library/#finder-sync) |
+| [Library](dist/library.knl?raw=true) | 0.7.3 | Shift + Tape to browse, hold Lift to save a clip or Shift + Lift to save a loop · [Finder sync](modules/library/#finder-sync) |
 | [Clip Editor](dist/clipeditor.knl?raw=true) | 0.3.30 | Hold Lift to save the edited clip to Library |
 
 ### Dictate FR

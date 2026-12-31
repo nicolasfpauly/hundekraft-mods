@@ -73,6 +73,7 @@ static int dirtest,di,sub,turn_on_scan;
 static int stk[60][3],lev,tree;
 static void mock_close_dir(void){assert(lev>0);--lev;di=stk[lev][0];sub=stk[lev][1];record_dir=stk[lev][2];}
 static int mock_open_dir(const char*p){
+    if(!strcmp(p,DX_BIN))return 0;
     assert(!strcmp(p,RECORD_DIR)||strstr(p,"/yaffs2/user/audio/preset_")==p||strstr(p,"/yaffs2/user/library")==p);
     if(turn_on_scan){int d=turn_on_scan;turn_on_scan=0;assert(navigating);lib_knob(0,d);}
     if(!dirtest)return 0;

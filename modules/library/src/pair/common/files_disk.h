@@ -62,19 +62,3 @@ static void dx_files(int in){
         }
     }
 }
-static void dx_recovered(void){
-    void *d=BOPEN(DX_BIN);
-    if(!d)return;
-    int type,size;
-    const char *s;
-    while((s=BNEXT(d,&type,&size))){
-        int n=blen(s);
-        if(type!=1||n<5||n>76||*s=='.')continue;
-        char src[120],dst[120];
-        dx_path(src,DX_BIN,s,"");dx_path(dst,"/library/recovered",s,"");
-        int fd=op1_file_open(src,OP1_FILE_READ);
-        if(fd<0||!dx_dir("/library/recovered")||!dx_send(fd,dst,dx_equal(s+n-5,".loop")))disk_warning=2;
-        if(fd>=0)op1_file_close(fd);
-    }
-    BCLOSE(d);
-}
