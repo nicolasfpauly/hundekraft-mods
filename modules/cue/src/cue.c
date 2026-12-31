@@ -176,13 +176,14 @@ static int px(int pos,int head,int scale){
  return 160+(int)(((((int64_t)(pos-head)*scale)>>16)+645)>>10);
 }
 static void draw(void){
- if(deck<0||op1_tape_stefan()||op1_tape_view_open()||pu_mode)return;
+ // Punch locks gestures via blocked(), but its markers still need their numbers.
+ if(deck<0||op1_tape_stefan()||op1_tape_view_open())return;
  const uint32_t *r=op1_raster();
  if(!r||!r[0]||r[2]!=512)return;
  int w=op1_panel_rows(r);
  if((w!=320&&w!=376&&w!=400)||r[3]<(unsigned)w||r[1]<(unsigned)(w*127/320))return;
  int head=op1_tape_pos_get(),k=(int)(((int64_t)op1_tape_zoom_q10()<<16)/44100);
- int active=active_at(head),wide=overview;
+ int active=active_at(head),wide=overview&&!pu_mode;
  // Direct pixels must contribute to HK frame detection, including record-only frames.
  uint32_t sig=0x43554500u+(unsigned)(active+1);
  if(wide)sig^=0x80000000u+lane_revision*321u+column(head);

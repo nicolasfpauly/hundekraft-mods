@@ -1,4 +1,4 @@
-# cue.knl 0.1.4
+# cue.knl 0.1.5
 
 [Download cue.knl](../../dist/cue.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#cue)
 
@@ -16,7 +16,7 @@ Hold Tape throughout each gesture. Numbers refer to the eight sound keys.
 
 The last numbered marker at or before the playhead is white. Other badges use 45% brightness. Before the first cue all are dimmed. The current cue wins collisions at normal zoom. In the overview, crowded numbers spread out in time order and ticks mark the exact positions.
 
-Cue numbers are stored per tape by marker position. If the marker is deleted or moved, its number is cleared. Each badge uses the original 12 × 12 Figma mask on the 320 × 160 panel. The plugin does not write audio. Cue actions and overview are blocked during count-in, sound wait and recording.
+Cue numbers are stored per tape by marker position. If the marker is deleted or moved, its number is cleared. Each badge uses the original 12 × 12 Figma mask on the 320 × 160 panel. The plugin does not write audio. Cue actions and overview are blocked during count-in, sound wait and recording. Tape + REC arms HK Punch. Numbers remain visible while Punch is armed or recording, with Cue shortcuts locked.
 
 ## Build and test
 

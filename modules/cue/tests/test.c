@@ -55,6 +55,17 @@ int main(void){
   }
  }
  rows=ras[3]=320;ras[1]=160;
+ // Tape + REC belongs to HK Punch. Numbers stay visible, edits and jumps stay locked.
+ assert(!key(0x21,1));assert(!key(0x21,0));
+ for(pu_mode=1;pu_mode<=2;pu_mode++){
+  tr=pu_mode==2?OP1_TAPE_RECORDING:0;
+  pos=44100;service();memset(frame,0,sizeof frame);draw();
+  assert(frame[(319-167)*256+115]==65535);
+  assert(frame[(319-207)*256+115]==0x738e);
+  tap(keys[2],60);tap(keys[4],700);tap(0x3e,50);
+  assert(pos==44100&&cue[1]==44100&&cue[4]==4*44100&&num==8);
+ }
+ pu_mode=tr=0;
  counting=1;pos=123;tap(keys[2],40);tap(keys[1],650);tap(0x3e,30);assert(pos==123&&cue[1]==44100&&cue[0]==0);counting=0;
  assert(num==8);pos=123;tap(keys[2],60);assert(pos==88200);tap(keys[2],80);assert(la==88200&&lb==132300);
  tap(keys[7],40);tap(keys[7],50);assert(la==88200&&lb==132300);
@@ -88,5 +99,5 @@ int main(void){
  op1_input shifted={1,4,1,1,0,2,0};assert(!input(&shifted)&&!tape);
  assert(!key(4,1));num=-1;tap(keys[1],650);assert(cue[1]==44100);
  num=32;tap(keys[1],30);simclock+=400000u*400;service();assert(prev==-1);
- puts("OK: 8 keys, hold, jump, section, duplicate, unlink, recording, full map, overview, dim badges, three panels, short raster, redraw hash, tape switch, native delete");
+ puts("OK: 8 keys, hold, jump, section, duplicate, unlink, recording, full map, overview, dim badges, Punch arm and record, three panels, short raster, redraw hash, tape switch, native delete");
 }
