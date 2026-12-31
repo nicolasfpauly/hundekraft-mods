@@ -1,4 +1,4 @@
-/* Real beta 27 FAT implementation, simulated flash files, no device access. */
+/* Real beta 32 FAT implementation, simulated flash files, no device access. */
 #include <stdint.h>
 #include <assert.h>
 #include <string.h>
@@ -21,20 +21,25 @@ static void format(void){
     b[18]=2;b[20]=32;b[21]=0xf8;b[22]=32;b[510]=85;b[511]=170;
     memset(image[1],255,4);image[1][0]=0xf8;
 }
-static struct {char path[100];uint8_t data[50000];int n,pos,open;} files[15];
+static struct {char path[120];uint8_t data[50000];int n,pos,open;} files[96];
 static int lookup(const char*p){
-    for(int i=1;i<15;i++)if(!strcmp(files[i].path,p))return i;
+    for(int i=1;i<96;i++)if(!strcmp(files[i].path,p))return i;
     return 0;
 }
-static int writes,fail_write;
+static int writes,fail_write,limit_handles;
 int op1_file_open(const char*p,int flags){
+    if(limit_handles){
+        int opened=0;
+        for(int i=1;i<96;i++)opened+=files[i].open;
+        if(opened>=limit_handles)return -1;
+    }
     int f=lookup(p);
     if(!f&&flags&OP1_FILE_CREATE){
-        for(f=1;f<15&&files[f].path[0];f++);
-        assert(f<15);strcpy(files[f].path,p);files[f].n=0;
+        for(f=1;f<96&&files[f].path[0];f++);
+        assert(f<96);strcpy(files[f].path,p);files[f].n=0;
     }
     if(!f)return -1;
-    assert(!files[f].open);files[f].open=1;files[f].pos=0;return f;
+    if(flags&OP1_FILE_TRUNC)files[f].n=0;assert(!files[f].open);files[f].open=1;files[f].pos=0;return f;
 }
 int op1_file_close(int f){assert(files[f].open);files[f].open=0;return 0;}
 int32_t op1_file_seek(int f,int32_t off,int w){return files[f].pos=(w==2?files[f].n:0)+off;}
@@ -53,14 +58,24 @@ int op1_file_unlink(const char*p){int f=lookup(p);assert(f&&!files[f].open);file
 int op1_file_mkdir(const char*p){return 0;}
 static unsigned room=100000000;
 uint32_t op1_flash_free(void){return room;}
-static int scan;
-static int mock_open_dir(const char*p){assert(!strcmp(p,RECORD_DIR));scan=1;return 1;}
-static void mock_close_dir(void){}
+static int scan[24],depth;
+static char dirs_mock[24][120];
+static int mock_open_dir(const char*p){
+    strcpy(dirs_mock[depth],p);scan[depth++]=1;return depth;
+}
+static void mock_close_dir(void){assert(depth>0);depth--;}
 static const char* mock_next(int*t,int*z){
-    while(scan<15){
-        int i=scan++;
-        if(!strncmp(files[i].path,RECORD_DIR "/",sizeof RECORD_DIR)){
-            *t=1;*z=files[i].n;return files[i].path+sizeof RECORD_DIR;
+    const char *dir=dirs_mock[depth-1];
+    int n=strlen(dir);
+    while(scan[depth-1]<96){
+        int i=scan[depth-1]++;
+        if(!strncmp(files[i].path,dir,n)&&files[i].path[n]=='/'){
+            char *s=files[i].path+n+1;
+            if(strchr(s,'/')){
+                if(!strcmp(dir,DX_FILES)){scan[depth-1]=96;*t=3;return "PO35";}
+                continue;
+            }
+            *t=1;*z=files[i].n;return s;
         }
     }
     return 0;
@@ -71,8 +86,15 @@ int op1_setting_get_str(const char*f,const char*k,char*out,int n){
     snprintf(out,n,"%s",label(k));return strlen(label(k));
 }
 void op1_setting_set_str(const char*f,const char*k,const char*v){strcpy(label(k),v);}
-int32_t op1_setting_get(const char*f,const char*k,int32_t d){return d;}
-void op1_setting_set(const char*f,const char*k,int32_t v){}
+static int gen,ready,expected_rows;
+int32_t op1_setting_get(const char*f,const char*k,int32_t d){
+    return !strcmp(k,"diskgen")?gen:!strcmp(k,"diskready")?ready:!strcmp(k,"diskrows")?expected_rows:d;
+}
+void op1_setting_set(const char*f,const char*k,int32_t v){
+    if(!strcmp(k,"diskgen"))gen=v;
+    if(!strcmp(k,"diskready"))ready=v;
+    if(!strcmp(k,"diskrows"))expected_rows=v;
+}
 static void add(const char *path,const void *data,int n){
     int f=op1_file_open(path,OP1_FILE_CREATE);assert(op1_file_write(f,data,n)==n);op1_file_close(f);
 }
@@ -83,6 +105,16 @@ static void put(const char *path,const void *data,int n){
 static void get(const char *path,void *data,int n){
     assert(!kn_fat_open(&iv,path,&inf));assert(inf.size==n);
     assert(kn_fat_read(&iv,&inf,data,n)==n);assert(!kn_fat_close(&iv,&inf));
+}
+/* Emulate Finder changing a FAT16 directory entry without moving audio. */
+static void rename_entry(const char *from,const char *to){
+    kn_fat_ent_t a,b;
+    assert(!kn_fat_stat(&iv,from,&a));
+    assert(!kn_fat_create(&iv,to,&inf)&&!kn_fat_close(&iv,&inf));
+    assert(!kn_fat_stat(&iv,to,&b)&&!kn_fat_flush(&iv));
+    uint8_t *src=image[a.lba]+a.off,*dst=image[b.lba]+b.off;
+    memcpy(dst+26,src+26,6);src[0]=0xe5;
+    assert(!kn_fat_mount(&iv,&kn_img_dev));
 }
 int main(void){
     format();library_disk(0);assert(!disk_warning);
@@ -102,7 +134,7 @@ int main(void){
     get("/library/clips/My Clip.wav",wav,sizeof wav);assert(!memcmp(wav,"RIFF",4)&&!memcmp(wav+44,pcm,6000));
     get("/library/recordings/Live.wav",wav,sizeof wav);assert(!memcmp(wav+44,pcm,6000));
     get("/library/loops/My Loop.loop",copy,sizeof copy);assert(!memcmp(loop,copy,sizeof loop));
-    memset(files,0,sizeof files);memset(labels,0,sizeof labels);
+    ready=0;memset(files,0,sizeof files);memset(labels,0,sizeof labels);
     library_disk(1);assert(!disk_warning);
     assert(!strcmp(labels[0][1],"My Clip")&&!strcmp(labels[1][1],"My Loop"));
     assert(!memcmp(files[lookup(LIB_DIR "/1.raw")].data,pcm,6000));
@@ -121,7 +153,7 @@ int main(void){
     room=100;library_disk(1);assert(disk_warning&&!lookup(LIB_DIR "/2.raw"));
     room=100000000;fail_write=1;disk_warning=0;library_disk(1);assert(disk_warning&&!lookup(LIB_DIR "/2.raw"));
     disk_warning=fail_write=0;library_disk(1);assert(!disk_warning&&lookup(LIB_DIR "/2.raw"));
-    for(int i=1;i<15;i++)assert(!files[i].open);
+    for(int i=1;i<96;i++)assert(!files[i].open);
     /* Fill every remaining FAT16 cluster except two. The partial export
        must disappear and the existing flash copy must survive. */
     format();disk_warning=0;
@@ -139,5 +171,93 @@ int main(void){
     get("/library/loops/My Loop.loop",copy,sizeof copy);
     assert(!memcmp(copy,files[lookup(LP_ROOT "/1.loop")].data,sizeof copy));
     prev=writes;library_disk(1);assert(writes==prev&&!disk_warning);
+    add(DX_FILES "/PO35/Kick.raw",pcm,sizeof pcm);
+    format();library_disk(0);assert(!disk_warning&&ready);
+    get("/library/files/PO35/Kick.wav",wav,sizeof wav);assert(!memcmp(wav+44,pcm,sizeof pcm));
+    library_disk(0);assert(!disk_warning&&ready);
+    assert(!kn_fat_delete(&iv,"/library/clips/My Clip.wav"));assert(!kn_fat_flush(&iv));
+    library_disk(1);assert(!disk_warning&&!lookup(LIB_DIR "/1.raw")&&!ready);
+    library_disk(1);assert(!disk_warning&&!lookup(LIB_DIR "/1.raw"));
+    char backup[100];snprintf(backup,sizeof backup,"/library/recovered/%d-1-My Clip.wav",gen);
+    format();library_disk(0);assert(!disk_warning);
+    get(backup,wav,sizeof wav);assert(!memcmp(wav+44,pcm,sizeof pcm));
+    assert(!kn_fat_delete(&iv,"/library/files/PO35/Kick.wav"));assert(!kn_fat_flush(&iv));
+    fail_write=1;library_disk(1);assert(disk_warning&&lookup(DX_FILES "/PO35/Kick.raw"));
+    fail_write=disk_warning=0;
+    format();library_disk(0);assert(!disk_warning);
+    assert(!kn_fat_delete(&iv,"/library/files/PO35/Kick.wav"));
+    char guardname[100];snprintf(guardname,sizeof guardname,"/library/files/PO35/.lib%d",gen);
+    assert(!kn_fat_delete(&iv,guardname));assert(!kn_fat_delete(&iv,"/library/files/PO35"));
+    assert(!kn_fat_flush(&iv));library_disk(1);assert(!disk_warning&&lookup(DX_FILES "/PO35/Kick.raw"));
+    format();library_disk(0);assert(!disk_warning);
+    put("/library/files/PO35/Snare.wav",wav,sizeof wav);
+    library_disk(1);assert(!disk_warning&&lookup(DX_FILES "/PO35/Snare.raw"));
+    assert(!memcmp(files[lookup(DX_FILES "/PO35/Snare.raw")].data,pcm,sizeof pcm));
+    for(int i=1;i<96;i++)assert(!files[i].open);
+    assert(!depth);
+    format();library_disk(0);assert(!disk_warning&&ready);
+    rename_entry("/library/files/PO35/Kick.wav","/library/files/PO35/Bass.wav");
+    rename_entry("/library/clips/second.wav","/library/clips/Third.wav");
+    rename_entry("/library/loops/My Loop.loop","/library/loops/Beat.loop");
+    rename_entry("/library/recordings/Live.wav","/library/recordings/Take.wav");
+    library_disk(1);assert(!disk_warning&&!ready);
+    assert(!strcmp(labels[0][2],"Third")&&!strcmp(labels[1][1],"Beat"));
+    assert(!lookup(DX_FILES "/PO35/Kick.raw")&&lookup(DX_FILES "/PO35/Bass.raw"));
+    assert(!lookup(RECORD_DIR "/Live.raw")&&lookup(RECORD_DIR "/Take.raw"));
+    assert(!memcmp(files[lookup(DX_FILES "/PO35/Bass.raw")].data,pcm,sizeof pcm));
+    format();library_disk(0);assert(!disk_warning&&ready);
+    assert(!kn_fat_delete(&iv,"/library/files/PO35/Bass.wav")&&!kn_fat_flush(&iv));
+    files[lookup(DX_FILES "/PO35/Bass.raw")].data[5]^=1;
+    library_disk(1);assert(disk_warning&&lookup(DX_FILES "/PO35/Bass.raw"));
+    disk_warning=0;format();library_disk(0);assert(ready&&!disk_warning);
+    assert(!kn_fat_delete(&iv,"/library/clips/Third.wav")&&!kn_fat_flush(&iv));
+    int j=lookup(DX_LOG);assert(j&&files[j].n>sizeof dx);
+    files[j].data[files[j].n-1]^=1;
+    library_disk(1);assert(disk_warning&&!ready&&lookup(LIB_DIR "/2.raw"));
+    disk_warning=0;format();library_disk(0);assert(ready&&!disk_warning);
+    assert(!kn_fat_delete(&iv,"/library/files/PO35/Snare.wav")&&!kn_fat_flush(&iv));
+    library_disk(1);assert(!disk_warning&&!lookup(DX_FILES "/PO35/Snare.raw"));
+    snprintf(backup,sizeof backup,"/library/recovered/%d-1-Snare.wav",gen);
+    format();library_disk(0);assert(!disk_warning);
+    get(backup,wav,sizeof wav);assert(!memcmp(wav+44,pcm,sizeof pcm));
+    /* Workbench geometry. Same basenames at root and inside PO35. */
+    for(int fault=0;fault<2;fault++){
+        format();memset(files,0,sizeof files);memset(labels,0,sizeof labels);
+        disk_warning=ready=0;limit_handles=2;
+        char tmp[120];
+        for(int i=1;i<=7;i++){
+            lib_path(tmp,i);add(tmp,pcm,sizeof pcm);
+            snprintf(labels[0][i],16,"clip %d",i);
+        }
+        for(int i=0;i<10;i++){
+            snprintf(tmp,sizeof tmp,DX_FILES "/%d sample_01.raw",786+i);
+            add(tmp,pcm,sizeof pcm);
+        }
+        for(int i=0;i<31;i++){
+            snprintf(tmp,sizeof tmp,DX_FILES "/PO35/%d sample_01.raw",786+i);
+            add(tmp,pcm,sizeof pcm);
+        }
+        library_disk(0);assert(!disk_warning&&ready&&expected_rows==48);
+        assert(!kn_fat_delete(&iv,"/library/clips/clip 1.wav"));
+        assert(!kn_fat_delete(&iv,"/library/clips/clip 2.wav"));
+        assert(!kn_fat_delete(&iv,"/library/files/788 sample_01.wav"));
+        assert(!kn_fat_delete(&iv,"/library/files/794 sample_01.wav"));
+        assert(!kn_fat_flush(&iv));
+        if(fault)files[lookup(LIB_DIR "/1.raw")].data[3]^=1;
+        library_disk(1);
+        assert(!!disk_warning==fault&&!!lookup(LIB_DIR "/1.raw")==fault);
+        if(fault)assert(dx_notice&&!strcmp(dx_notice,"source changed"));
+        assert(!lookup(LIB_DIR "/2.raw")&&!lookup(DX_FILES "/788 sample_01.raw"));
+        assert(!lookup(DX_FILES "/794 sample_01.raw")&&lookup(DX_FILES "/790 sample_01.raw"));
+        for(int i=0;i<31;i++){
+            snprintf(tmp,sizeof tmp,DX_FILES "/PO35/%d sample_01.raw",786+i);
+            assert(lookup(tmp)&&!memcmp(files[lookup(tmp)].data,pcm,sizeof pcm));
+        }
+        for(int i=1;i<96;i++)assert(!files[i].open);
+    }
+    puts("PASS 48 WAVs, mixed deletes with two handles, first conflict isolated, 31 nested files unchanged");
+    puts("PASS corrupt final receipt blocks all deletes, nested sample recovery");
+    puts("PASS rename all banks and nested samples, changed flash protected");
+    puts("PASS Files nested import, repeated export, verified recovery, failed backup, missing folder, repeated sync");
     puts("PASS DISK FAT16/FAT32 folders, WAV and four-lane loop round trip, repeat, conflict, CRC, missing folders, low space, full FAT and failed writes");
 }

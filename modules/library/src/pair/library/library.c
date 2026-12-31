@@ -396,7 +396,7 @@ static void event(int id, int32_t arg)
     if (id == OP1_EV_SERVICE) {
         dc_service(lib.on&&lib.page==LP_RENAME&&lib_source!=SRC_TAPES&&!lib.cmd,lib_edit_name,&lib_ren_cursor);
         if(disk_booted && disk_warning && !disk_active){
-            op1_toast(disk_warning==1?"disk slots full":"library incomplete");
+            op1_toast(disk_warning==1?"disk slots full":dx_notice?dx_notice:disk_warning==4?"export incomplete":"sync incomplete");
             disk_warning=0;
         }
         service();

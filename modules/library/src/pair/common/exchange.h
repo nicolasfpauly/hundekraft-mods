@@ -1,8 +1,8 @@
 /* Stock HK 3.4 beta 26+ DISK callback. The FAT image is temporary.
- * Never infer a deletion from a missing name. No tape writes. */
-enum { DX_CLIP, DX_REC, DX_LOOP };
+ * Only reconcile verified local receipts. No tape writes. */
+enum { DX_CLIP, DX_REC, DX_LOOP, DX_FILE };
 static const char *const dx_root[]={
-    "/library/clips", "/library/recordings", "/library/loops"
+    "/library/clips", "/library/recordings", "/library/loops", "/library/files"
 };
 static volatile int disk_warning,disk_active,disk_booted;
 static char dx_names[LIB_MAX][LIB_NAME+1];
@@ -27,22 +27,40 @@ static int dx_dir(const char *path){
     int r=kn_fat_mkdir(&iv,path);
     return r==0||r==KN_FAT_E_EXISTS;
 }
-static int dx_wav(int n){
+static int dx_wav(int n,int compare){
     static uint8_t h[44]={'R','I','F','F',0,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,
         1,0,1,0,68,172,0,0,136,88,1,0,2,0,16,0,'d','a','t','a'};
     for(int i=0;i<4;i++){h[4+i]=(n+36)>>(8*i);h[40+i]=n>>(8*i);}
+    if(compare){if(!take(44))return 0;for(int i=0;i<44;i++)if(h[i]!=ib[i])return 0;return 1;}
     return kn_fat_write(&iv,&inf,h,44)==44;
 }
+#include "sync.h"
 static int dx_send(int fd,const char *path,int loop){
     int n=op1_file_seek(fd,0,2);
     if(n<4||(!loop&&(n>2*LIB_CB_MAX||(n&1)))||op1_file_seek(fd,0,0)!=0)return 0;
     if(op1_flash_free()<(4u<<20)+(unsigned)n)return 0;
     /* Do not erase a file left on the volume, including a Mac-side addition. */
-    if(kn_fat_create(&iv,path,&inf))return 0;
-    int ok=loop||dx_wav(n);
+    dx.bytes=n;dx.crc=~0u;
+    int r=kn_fat_create(&iv,path,&inf);
+    if(r==KN_FAT_E_EXISTS){
+        /* Reuse stale exports only if their header and payload are identical. */
+        if(kn_fat_open(&iv,path,&inf))return 0;
+        int ok=inf.size==n+(loop?0:44)&&(loop||dx_wav(n,1));
+        while(ok&&n){
+            int m=n>(int)sizeof ob?(int)sizeof ob:n;
+            ok=lp_read(fd,ob,m)&&take(m);
+            for(int i=0;ok&&i<m;i++)if(((uint8_t*)ob)[i]!=ib[i])ok=0;
+            if(ok)dx.crc=snap_sum(dx.crc,ib,m);
+            n-=m;
+        }
+        return !kn_fat_close(&iv,&inf)&&ok;
+    }
+    if(r)return 0;
+    int ok=loop||dx_wav(n,0);
     while(ok&&n){
         int m=n>(int)sizeof ib?(int)sizeof ib:n;
         ok=lp_read(fd,ib,m)&&kn_fat_write(&iv,&inf,ib,m)==m;
+        if(ok)dx.crc=snap_sum(dx.crc,ib,m);
         n-=m;
     }
     if(kn_fat_close(&iv,&inf)||!ok){kn_fat_delete(&iv,path);return 0;}
@@ -64,7 +82,7 @@ static void dx_bank(int kind,int send){
         }
         if(send){
             dx_path(dst,dx_root[kind],name,kind==DX_LOOP?".loop":".wav");
-            if(len<=0||len>LIB_NAME||eligible(name)!=len||!dx_send(fd,dst,kind==DX_LOOP))
+            if(len<=0||len>LIB_NAME||eligible(name)!=len||!dx_send(fd,dst,kind==DX_LOOP)||!dx_record(kind,i+1,path,dst))
                 disk_warning=2;
         }
         op1_file_close(fd);
@@ -86,7 +104,7 @@ static int dx_recordings(const char *find){
         dx_path(dst,dx_root[DX_REC],s,"");
         lib_cat(dst+blen(dst)-4,".wav");
         int fd=op1_file_open(path,OP1_FILE_READ);
-        if(fd<0||!dx_send(fd,dst,0))disk_warning=2;
+        if(fd<0||!dx_send(fd,dst,0)||!dx_record(DX_REC,0,path,dst))disk_warning=2;
         if(fd>=0)op1_file_close(fd);
     }
     BCLOSE(d);
@@ -159,7 +177,7 @@ static void dx_import(int kind){
     kn_fat_dir_t dir;
     int r=kn_fat_opendir(&iv,dx_root[kind],&dir);
     if(r==KN_FAT_E_NOTFOUND)return;
-    if(r){disk_warning=2;return;}
+    if(r){dx_error("folder open",dx_root[kind]);return;}
     op1_file_mkdir(kind==DX_REC?RECORD_DIR:kind==DX_CLIP?LIB_DIR:LP_ROOT);
     if(kind!=DX_REC)dx_bank(kind,0);
     for(int i=0;i<4096;i++){
@@ -167,21 +185,41 @@ static void dx_import(int kind){
         if(!r)return;
         if(r<0)break;
         if(ent.name[0]=='.'||(ent.attr&0x1e))continue;
-        if(!dx_receive(kind,ent.name))disk_warning=2;
+        if(!dx_receive(kind,ent.name))dx_error(kind==DX_CLIP?"clip import":kind==DX_LOOP?"loop import":"take import",ent.name);
     }
-    disk_warning=2;
+    dx_error("folder scan",dx_root[kind]);
 }
+#include "files_disk.h"
 static void library_disk(int in){
-    if(kn_fat_mount(&iv,&kn_img_dev)){disk_warning=2;return;}
-    if(!in){
-        if(!dx_dir("/library")||!dx_dir(dx_root[DX_CLIP])||
-           !dx_dir(dx_root[DX_LOOP])||!dx_dir(dx_root[DX_REC]))disk_warning=2;
-    }
-    if(lib.job||lp.state||rec.state||lib.dropping)disk_warning=2;
+    if(!disk_warning)dx_notice=0;
+    generation=(uint32_t)op1_setting_get(LIB_FEATURE,"diskgen",0);
+    int armed=generation&&op1_setting_get(LIB_FEATURE,"diskready",0)==generation;
+    if(!in||armed)op1_setting_set(LIB_FEATURE,"diskready",0);
+    if(op1_setting_get(LIB_FEATURE,"diskready",0)){dx_error("disk state",0);return;}
+    if(kn_fat_mount(&iv,&kn_img_dev)){dx_error("disk mount",0);return;}
+    if(lib.job||lp.state||rec.state||lib.dropping)dx_error("library busy",0);
     else if(in){
-        dx_import(DX_CLIP);dx_import(DX_REC);dx_import(DX_LOOP);
+        if(armed&&!disk_warning)dx_reconcile();
+        dx_import(DX_CLIP);dx_import(DX_REC);dx_import(DX_LOOP);dx_files(1);
     }else{
+        generation=(generation&0x3fffffff)+1;
+        op1_setting_set(LIB_FEATURE,"diskgen",generation);
+        if(op1_setting_get(LIB_FEATURE,"diskgen",0)!=generation)disk_warning=2;
+        rows=0;
+        journal=op1_file_open(DX_LOG,OP1_FILE_CREATE|OP1_FILE_WRITE|OP1_FILE_TRUNC);
+        if(journal<0||!dx_dir("/library"))disk_warning=2;
+        for(int i=0;i<4;i++)if(!dx_dir(dx_root[i])||!guard_dir(dx_root[i],1))disk_warning=2;
         dx_bank(DX_CLIP,1);dx_recordings(0);dx_bank(DX_LOOP,1);
+        dx_files(0);dx_recovered();
+        if(journal>=0&&op1_file_close(journal))disk_warning=2;
+        journal=-1;
     }
-    if(kn_fat_flush(&iv))disk_warning=2;
+    if(kn_fat_flush(&iv))dx_error("disk flush",0);
+    if(!in&&!disk_warning){
+        op1_setting_set(LIB_FEATURE,"diskrows",rows);
+        if(op1_setting_get(LIB_FEATURE,"diskrows",-1)==rows)
+            op1_setting_set(LIB_FEATURE,"diskready",generation);
+        if(op1_setting_get(LIB_FEATURE,"diskready",0)!=generation)disk_warning=2;
+    }
+    if(disk_warning==2)disk_warning=in?3:4;
 }
