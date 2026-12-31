@@ -165,7 +165,7 @@ static void rename_cancel(void){
     if(lib.page==LP_RENAME)op1_edit_owns_turns(0);
     lib.page=LP_LIST;op1_screen_redraw();
 }
-/* A short red click exits. Release during the clock cancels. */
+/* Short presses and early releases cancel deletion without leaving the list. */
 static volatile uint32_t red_at;
 static volatile uint8_t red_down,delete_held,delete_key;
 static uint8_t delete_popup;
@@ -175,11 +175,6 @@ static void delete_press(int key){
     red_at=CYCLES();delete_held=item_pick();red_down=1;
 }
 static void red_press(void){delete_press(0x3e);}
-static void red_release(void){
-    if(delete_key==0x3e&&red_down&&CYCLES()-red_at<160000000u&&lib.on&&lib.page==LP_LIST&&!lib.cmd&&!lib.job)
-        lib.cmd=LC_CLOSE;
-    delete_stop();
-}
 static void delete_service(void){
     if(!lib.on||lib.page!=LP_LIST||lib.job||lib.cmd||lib.dropping||
        (delete_held&&!item_current()))delete_stop();

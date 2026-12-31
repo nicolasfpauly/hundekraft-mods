@@ -265,8 +265,9 @@ int main(void){
  puts("PASS temporary solo T1-T4, audio, timing, wrap, Lift selection");
  tap(6);tap(8);tap(10);assert(!lp.armed&&lib.on);
  tap(6);tap(8);assert(k(7,1,0));host_cycles+=LP_SOLO_DELAY;step();
- assert(lp_audible()==2);tap(10);assert(!lib.on&&lp.armed&&lp.channels==5&&!active_files);
+ assert(lp_audible()==2);tap(10);assert(lib.on&&lp.armed&&lp.channels==5&&!active_files);
  assert(!lp_down&&!lp_solo);assert(k(7,0,0));assert(lp.channels==5);
+ tap(KEY_TAPE);assert(!lib.on&&lp.armed);
  head=100;tap(11);assert(!tape_writes);
  head=LP_END-1;tap(11);assert(!tape_writes);
  head=12000;tracks[0][head+5000]=1;tap(11);assert(!tape_writes);tracks[0][head+5000]=0;
@@ -288,6 +289,7 @@ int main(void){
     turn.code=0;input(&turn);step();assert(lib_source==SRC_LOOPS);
     for(int t=0;t<4;t++)if(!(m&(1<<t)))tap(6+t);
     tap(10);assert(lp.channels==m&&lp.armed);
+    assert(lib.on);tap(KEY_TAPE);assert(!lib.on);
     tap(11);assert(stale==m&&!lp.armed&&!events&&!active_files);
     for(int t=0;t<4;t++){
         assert(counts[t]==((m&(1<<t))?4:2));
@@ -295,6 +297,24 @@ int main(void){
             assert(tracks[t][head+i]==((m&(1<<t))?tracks[t][lo+i]:i?0:12345));
     }
  }
+ removed=saved=file3=0;strcpy(name2,"beat");voice=&fake;
+ assert(k(KEY_TAPE,1,1));step();k(KEY_TAPE,0,0);step();
+ assert(lib.on&&lib.n==2&&lib_source==0);
+ for(int left=1;left>=0;--left){
+    assert(k(0x3e,1,0));host_cycles+=200000000u;step();assert(nf_counter);
+    host_cycles+=600000000u;step();
+    assert(lib.on&&lib_direct&&lib.page==LP_LIST&&lib.n==left&&lib.sel==0);
+    assert(k(0x3e,0,0));step();
+    host_cycles+=4000000u;tap(0x3e); /* release bounce */
+    host_cycles+=260000000u;step();
+    assert(lib.on&&lib_direct&&lib.page==LP_LIST&&!lib_source&&lib.n==left&&!nf_pending);
+ }
+ tap(0x3e);tap(0x09);tap(0x2f);assert(lib.on);
+ voice=0;tap(0x3e);assert(lib.on);
+ lib.dropping=1;lib_drop_done();assert(lib.on&&!lib.dropping);
+ transport=1;event(OP1_EV_TRANSPORT,1);assert(lib.on&&!k(0x23,1,0));transport=0;k(0x23,0,0);
+ tap(KEY_TAPE);assert(!lib.on);
+ puts("PASS clip deletion stays in Library through release bounce and empty list");
  puts("PASS all 15 non-empty track masks");
  puts("PASS Loops capture, edge trim, wrap, preview, track mask, protected Drop, CRC, rollback, partial reads");
 }

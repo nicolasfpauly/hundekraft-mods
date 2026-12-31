@@ -261,7 +261,7 @@ static int input(const op1_input *in)
         if(code==0x23)lp.armed=0;
     }
     if(!in->pressed&&code==KEY_SHIFT&&red_down&&delete_key==0x3d)delete_stop();
-    if(!in->pressed&&code==delete_key&&red_down){red_release();taken[code]=0;return 1;}
+    if(!in->pressed&&code==delete_key&&red_down){delete_stop();taken[code]=0;return 1;}
     if(in->pressed&&red_down&&code==delete_key)return 1;
     if(in->pressed&&code>=0x3b&&code<=0x3e&&taken[code])return 1;
     if(in->pressed)delete_stop();
@@ -287,6 +287,7 @@ static int input(const op1_input *in)
     if (code == KEY_SHIFT) { shift_held = in->pressed; return 0; }
     if (!open && !in->pressed && taken[code]) { taken[code] = 0; return 1; }
     if (lib.on) {
+        if(code==0x23 && op1_tape_transport()!=OP1_TAPE_STOPPED && !taken[code])return 0;
         if (in->pressed && code >= 0x02 && code <= 0x05) {
             if (lib.job || lib.dropping) { taken[code] = 1; return 1; }
             lib_open_req(LC_CLOSE); return 0;
@@ -404,7 +405,7 @@ static void event(int id, int32_t arg)
         }
     }
     if (id == OP1_EV_TRANSPORT && op1_tape_transport() != OP1_TAPE_STOPPED) { lib_save_abort_direct(); }
-    if (id == OP1_EV_TRANSPORT && lib_direct && op1_tape_transport() != OP1_TAPE_STOPPED) { lib_pv_stop(); if (!lib.job) lib_direct_close(); }
+    if (id == OP1_EV_TRANSPORT && lib_direct && op1_tape_transport() != OP1_TAPE_STOPPED) { lib_pv_stop(); op1_screen_redraw(); }
     if (id == OP1_EV_TAPE_EDIT) lib_edit(OP1_TAPE_EDIT_OP(arg) == OP1_TAPE_DROP, OP1_TAPE_EDIT_BEFORE(arg));
     if (id == OP1_EV_TAPE_DRAINED) lib_drained();
     if ((id == OP1_EV_MODE && arg != 2) || id == OP1_EV_TAPE_SWITCH || id == OP1_EV_DISK) { edit_request=0;lib_save_abort_direct(); opening_list=0;if (req == 3) req = 0; if (lib_direct) lib_direct_close(); }

@@ -405,7 +405,7 @@ static int lib_input(int code, int pressed, int sh)
             lib_open_req(LC_REEL_INFO);return 1;
         }
         if(a==G_DELETE){delete_press(code);return 1;}
-        if(code==0x3e&&!sh){lib_open_req(LC_CLOSE);return 1;}
+        if(code==0x3e&&!sh)return 1;
     }
     if(lib_source==SRC_LOOPS){
         if(code>=6&&code<=9){int t=code-6;
@@ -414,11 +414,10 @@ static int lib_input(int code, int pressed, int sh)
             if(!lp.mask)op1_toast("select tracks");
             else if(lib.sel<lib.n){
                 lp.armed=lib.e[lib.sel].idx;lp.channels=lp.mask;
-                lib_pv_stop();lib_open_req(LC_CLOSE);op1_toast("loop lifted");
+                lib_pv_stop();lp_clear_keys();op1_screen_redraw();op1_toast("loop lifted");
             }
         }else if(code==0x22)lib_pv_start();
         else if(code==0x23)lib_pv_stop();
-        else if(code==0x2f)lib_open_req(LC_CLOSE);
         else if(code==0x3b){lib_show_size=next_info(lib_show_size);op1_screen_redraw();}
         else if(!g&&code==0x3e&&sh){if(item_pick())lib_open_req(LC_REN);}
         else if(code==0x3e&&!sh)red_press();
@@ -434,13 +433,11 @@ static int lib_input(int code, int pressed, int sh)
         else if(code==0x3B){lib_show_size=next_info(lib_show_size);op1_screen_redraw();}
         else if(code==0x3D&&sh)lib_open_req(LC_REEL_INFO);
         else if(code==0x3D){lib.sel=0;op1_screen_redraw();}
-        else if(code==0x2F||code==0x09||code==0x3E)lib_open_req(LC_CLOSE);
         return 1;
     }
     if(code==0x3D){if(!sh){lib_pv_stop();lib_open_req(LC_RESET);}return 1;}
     if(code==0x3E){if(!sh)red_press();return 1;}
     if(!g&&code==0x3C&&!sh&&item_pick()){lib_open_req(LC_REN);return 1;}
-    if (code==0x2F || code==0x09) {lib_pv_stop();lib_open_req(LC_CLOSE);return 1;}
     if (code==0x3B) {lib_show_size=next_info(lib_show_size);op1_screen_redraw();return 1;}
 
     if (code==0x0B) {lib_pv_stop();lib_open_req(LC_DROP);return 1;}
@@ -574,7 +571,7 @@ static void lib_drop_done(void)                          /* the tape is drained 
 {
     lib.dropping = 0;
 #ifdef NFP_LIBRARY
-    lib_direct_close();op1_toast("dropped");
+    op1_screen_redraw();op1_toast("dropped");
 #else
     if (te.t < 0) { lib_direct_close(); op1_toast("dropped"); return; }
     op1_toast("dropped");
