@@ -3,12 +3,15 @@
 #include <stdio.h>
 #include "plugins/trigguard/trigguard.c"
 op1_key_filter_t op1_key_filter;
+static int knobs=1,kms=15;
 static int on=1,rel=1,which=2,all=0,transport,queued,full,writes;
 static int32_t db[2];
 int32_t op1_setting_get(const char *f,const char *k,int32_t d){return writes?db[!strcmp(k,ids[1])]:d;}
 void op1_setting_set_later(const char *f,const char *k,int32_t v){db[!strcmp(k,ids[1])]=v;writes++;}
 int32_t op1_setting_value(const char *f,const char *k){
     assert(!strcmp(f,"trigguard"));
+    if(!strcmp(k,"knobs"))return knobs;
+    if(!strcmp(k,"kms"))return kms;
     if(!strcmp(k,"on"))return on;
     if(!strcmp(k,"scope"))return which;
     if(!strcmp(k,"release"))return rel;
@@ -68,8 +71,25 @@ int main(void){
     tg_event(OP1_EV_BOOT_DONE,0);
     for(int i=0;i<NKEYS;i++){
         int c=codes[i];assert(index_for(c)==i&&physical(c));
-        assert(protect(c)==(note_idx[c]!=0||c==8||c==12));
+        assert(protect(c)==(note_idx[c]!=0||c==8||c==12||c>=BLUE));
     }
+    /* Factory knob timing is independent of note guard, scope and release. */
+    on=rel=0;read_settings();
+    for(int c=BLUE;c<BLUE+4;c++){
+        tap(c);advance(1);tap(c);advance(14);
+        assert(presses[c]==1&&ups[c]==0);
+        advance(1);assert(ups[c]==1);
+    }
+    kms=99;read_settings();assert(knob_ms==60);
+    kms=0;read_settings();assert(knob_ms==1);
+    kms=15;read_settings();tap(BLUE);knobs=0;read_settings();advance(0);
+    assert(!pending&&ups[BLUE]==2);tap(BLUE);assert(ups[BLUE]==3);
+    on=rel=1;which=ALL_KEYS;read_settings();assert(span(BLUE)==30*CYC_MS);
+    knobs=1;which=CUSTOM;read_settings();assert(span(BLUE)==15*CYC_MS);
+    change(BLUE,1);assert(!selected(BLUE));
+    knobs=0;read_settings();change(BLUE,1);assert(selected(BLUE));
+    knobs=1;read_settings();change(BLUE,0);assert(selected(BLUE));
+    knobs=0;read_settings();change(BLUE,0);knobs=1;read_settings();
     tg_host_cycles=0xffffff00;
     for(int c=8;c<=12;c+=4){
         key(c,1);advance(60);key(c,0);advance(12);key(c,1);advance(4000);
@@ -91,7 +111,7 @@ int main(void){
     all=1;read_settings();advance(100);n=sent;tap(39);tap(40);tap(12);assert(sent==n+4);
     rel=1;all=0;which=CUSTOM;read_settings();advance(100);
     tap(12);on=0;read_settings();advance(0);assert(!pending);on=1;read_settings();
-    transport=1;key(SHIFT,1);tap(BLUE);key(SHIFT,0);assert(!page);transport=0;
+    transport=1;key(SHIFT,1);tap(BLUE);key(SHIFT,0);assert(!page);transport=0;advance(16);
     enter();assert(selected(8)&&selected(12));
     screen(320,"map");screen(376,"map");screen(400,"map");
     n=sent;tap(8);advance(9);tap(8);assert(!selected(8));
@@ -112,5 +132,5 @@ int main(void){
     assert(total==4+NKEYS*2&&sent==n);
     key(12,1);turn(3,1);key(12,0);assert(!page&&sent==n);
     enter();tg_event(OP1_EV_DISK,1);assert(!page);
-    puts("PASS 58 keys, bounce, gaps, shift, clock wrap, busy queue, settings, raw panel, 3 screen sizes");
+    puts("PASS independent knob guard, 58 keys, bounce, gaps, shift, clock wrap, busy queue, settings, raw panel, 3 screen sizes");
 }

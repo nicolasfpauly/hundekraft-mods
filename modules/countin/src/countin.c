@@ -83,6 +83,7 @@ static volatile uint8_t ci_keep_reset;      /* the count's PLAY: its tape start 
 static uint8_t ci_obs_ok;                   /* the observer is in the chain (registered at OP1_EV_BOOT_DONE) */
                                             /* ci_sound, ci_thr: core data (kennel/kn_tape.c, op1_feature_tape.h) */
 static volatile int ci_left;
+static volatile uint8_t ci_total;
 static int32_t bar_beat;                     /* beat in the bar, 0 = accent */
 static int32_t acc_left, acc_half;
 static int32_t since_wrap = 0x7FFFFFFF;      /* blocks since the last beat */
@@ -247,7 +248,8 @@ static void ci_begin(void)
     if (M_LEVEL == 0) { saved_level = M_LEVEL; saved_level_set = 1; M_LEVEL = CI_LEVEL_MIN; }
     bar_beat = 0;
     since_wrap = 0x7FFFFFFF;
-    ci_left = ci_beats;
+    ci_total = ci_beats;
+    ci_left = ci_total;
     if (on_forced) M_ON = 1;                                      /* clicks on the stock beat clock (a level that is
                                                                    * on stays as it is: the tempo screen shows it) */
     M_PHASE = 0;                                                  /* first click on the next block */
@@ -317,8 +319,49 @@ static void ci_ring(void *r, int32_t rad, int32_t w)
         op1_raster_line(r, &a, &b, w, ci_red);
     }
 }
+/* Q4 points sampled from the OP-1 glyphs in the guide. Draw only during an audio count. */
+static const int16_t digits[][2]={
+    {2928,840},{2928,1240},
+    {3028,1240},{2828,1240},{3008,1000},{3016,987},{3023,972},{3027,957},{3028,940},{3020,901},{2999,869},{2967,848},{2928,840},{2889,848},{2857,869},{2836,901},{2828,940},
+    {2828,840},{3028,840},{3028,860},{2928,1040},{2967,1048},{2999,1069},{3020,1101},{3028,1140},{3020,1179},{2999,1211},{2967,1232},{2928,1240},{2889,1232},{2857,1211},{2836,1179},{2828,1140},
+    {3048,1120},{2808,1120},{2808,1100},{2968,840},{2988,840},{2988,1240},
+};
+static const uint8_t offset[]={0,2,17,33,39};
+static int count_digit(void){
+    int left=ci_left;
+    return left>=ci_total ? 1 : 1+((ci_total-left-1)&3);
+}
+static void draw_count(void *r,int beat){
+    static const uint8_t white[]={255,255,255,255},black[]={0,0,0,255};
+    /* Short parallel strokes give rounded corners without a bitmap. */
+    static const int16_t edges[][4]={
+        {118,43,202,43},{118,87,202,87},{115,46,115,84},{205,46,205,84},
+        {115,46,118,43},{202,43,205,46},{115,84,118,87},{202,87,205,84},
+        {160,43,160,87}
+    };
+    for(int y=45;y<=85;y+=10){
+        op1_pt a={117<<10,y<<10},b={203<<10,y<<10};
+        op1_raster_line(r,&a,&b,12<<10,black);
+    }
+    for(int i=0;i<9;i++){
+        const int16_t *e=edges[i];
+        op1_pt a={e[0]<<10,e[1]<<10},b={e[2]<<10,e[3]<<10};
+        op1_raster_line(r,&a,&b,1640,white);
+    }
+    op1_pt a={137<<10,65<<10},b={(137<<10)+16,65<<10};
+    op1_raster_line(r,&a,&b,18<<10,ci_red);
+    for(int i=offset[beat-1]+1;i<offset[beat];i++){
+        op1_pt p={digits[i-1][0]<<6,digits[i-1][1]<<6},q={digits[i][0]<<6,digits[i][1]<<6};
+        op1_raster_line(r,&p,&q,1843,white);
+    }
+}
+
 static void ci_draw(void)
 {
+    if(ci_on && !ci_ext && !CI_STEFAN()){
+        draw_count(op1_raster(),count_digit());
+        return;
+    }
     if (!ci_wait || CI_STEFAN()) return;
     void *r = op1_raster();
     ci_ring(r, OP1_Q10(1), 0x800);                                /* the dot */

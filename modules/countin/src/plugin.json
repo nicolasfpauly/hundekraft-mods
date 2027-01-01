@@ -15,7 +15,7 @@
   "settings": [
     {
       "id": "armkey",
-      "hint": "Shift + REC, then PLAY for a count-in. MIC + REC waits for sound.",
+      "hint": "Shift + REC. KEY starts on a note. For COUNT IN press PLAY on Tape.",
       "group": "TAPE",
       "slot": 7,
       "label": "ARMED REC",
@@ -32,12 +32,12 @@
           "label": "COUNT IN"
         }
       ],
-      "help": "PLAY starts immediately. KEY starts with a note. COUNT IN counts before recording when you press PLAY."
+      "help": "KEY arms from any screen. Play a key or MIDI note. COUNT IN needs PLAY on Tape. MIC + REC waits for sound."
     },
     {
       "id": "threshold",
       "group": "TAPE",
-      "slot": 8,
+      "slot": 10,
       "label": "THRESHOLD",
       "type": "choice",
       "default": 2,
@@ -68,6 +68,6 @@
       "help": "Input peak needed for MIC + REC. Start at -36 dB. Independent of REC + metronome."
     }
   ],
-  "version": "0.1.0",
+  "version": "0.1.3",
   "author": "Hundekraft / nfp"
 }

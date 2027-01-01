@@ -7,13 +7,13 @@
   ],
   "loadable": true,
   "claims": [],
-  "version": "3",
+  "version": "3.1.0",
   "settings_title": "SCALE",
   "settings": [
     {
       "id": "root",
       "group": "NOTES",
-      "slot": 4,
+      "slot": 6,
       "label": "ROOT",
       "type": "choice",
       "default": 0,
@@ -59,7 +59,7 @@
     {
       "id": "type",
       "group": "NOTES",
-      "slot": 5,
+      "slot": 7,
       "label": "SCALE",
       "type": "choice",
       "default": 0,
@@ -108,7 +108,7 @@
     {
       "id": "mode",
       "group": "NOTES",
-      "slot": 6,
+      "slot": 8,
       "label": "MAPPING",
       "type": "choice",
       "default": 0,

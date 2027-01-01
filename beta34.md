@@ -1,6 +1,12 @@
 # HK 3.4 beta 34 compatibility notes
 
-Source review only. The binaries in dist are unchanged.
+Test branch for the original OP-1. Keep a backup and test on an empty tape. No device has been flashed or tested. Built with the [official beta 34 SDK](https://github.com/hundekraft/op1-workshop/tree/20ff93e3048fd29c46144b5ad61033dda607d909/beta/source) and Blackfin GCC 7.3.0. The Workshop uses GCC 13.3.0.
+
+- [countin.knl 0.1.3](dist/countin.knl?raw=true) moves Threshold to Tape slot 10, leaving 8 and 9 to Mixer Keys and Track Keys. KEY uses the native physical and MIDI start logic. COUNT IN shows a red dot and a white beat number, reconstructed from the guide.
+- [trigguard.knl 2.1.0](dist/trigguard.knl?raw=true) adds independent Knob Guard and Knob MS to Keys, using HK's knobs and kms IDs. Start at 15 ms. When enabled, these take priority over custom encoder selections. T3 and Scissors retain their own button filter.
+- [scale.knl 3.1.0](dist/scale.knl?raw=true) moves Root, Type and Mode to Notes slots 6–8, leaving 4 and 5 free for factory Knob Guard. This replacement is optional.
+
+Use the user plugin directory and keep the factory copies in place. Only one provider per name should be active.
 
 ## Checks
 
@@ -18,10 +24,10 @@ The repository subset and the public guide downloads differ. The guide set was:
 - capture.knl: 1 import
 - carlton.knl: 2 imports
 - clipeditor.knl: 42 imports
-- countin.knl: 11 import
+- countin.knl: 11 imports
 - cue.knl: 16 imports
 - expression.knl: 8 imports
-- fxpresets.knl: 41 import
+- fxpresets.knl: 41 imports
 - gestures.knl: 1 import
 - jackpot.knl: 24 imports
 - keyvel.knl: 14 imports
@@ -35,12 +41,10 @@ The repository subset and the public guide downloads differ. The guide set was:
 - transfer.knl: 29 imports
 - trigguard.knl: 8 imports
 
-## Before release
+## Verification and limits
 
-- Countin. The factory Countin CRC is unchanged between beta 32 and 34. Core gained kn_armrec and kn_armrec_stub. With our replacement, check PLAY, KEY (physical and MIDI from a sequencer), COUNT IN and Mic + Rec separately. Ensure a note cannot start a take during a countdown. Verify the third armkey choice survives restart.
-- Cue. Retest marker punch with Punch Grid enabled on a scratch tape. The upstream fix landed in beta 33. Check cue numbers while armed and the exact stop marker.
-- Scale. The factory keyboard gained coloured outlines in beta 33. Our settings-only layout is still a separate choice.
-- Trigguard. Factory now includes encoder push filtering. Do not assume those settings remain with our replacement. Check the custom map on T3 and Scissors and check encoder pushes. MAP and TEST now share timestamps, saving 576 bytes of static arrays. Host input tests passed with SDK stubs and rendering disabled. Run tests/guard.sh against the SDK and check the target build before shipping.
-- Transfer. All 29 imports match. Use an expendable tape for an OP-1 to TP-7 round trip and compare markers, loop limits and tracks.
-- Library, Clip Editor, Browser, FX Presets and Gestures. Test save at 2 s and rename at 3 s, including with USB encoder mapping enabled.
-- Speak and Spell. Retest Hold across engine changes and preset browsing. The MIDI sequencer and sampler fixes do not establish that unrelated crashes are resolved.
+- Countin tests link the beta 34 kn_armkey.c with mock hardware. Physical and MIDI starts, pending lockout, 4/8/16 clicks, digit progression and drawing bounds, STOP and seven sound thresholds passed.
+- Trigguard host tests passed for 58 switches, encoder chatter, MAP/TEST transitions and three screen sizes. The shared panel arrays save 576 bytes before the additional knob settings.
+- Cue host tests passed including punch overlays. Retest punch boundaries with Punch Grid enabled on hardware.
+- Transfer, Speak and Spell rebuilt byte-for-byte like the guide downloads. Speak and Spell host tests covered voice, panel, page and text controls. A synthetic Transfer round trip using the SDK USB and clip code restored four tracks, 512 clips, 32 markers, loop and tempo. The legacy WAV fixture and physical TP-7 were unavailable.
+- Check on-device menu placement, the visible counter, audio timing, encoder releases, simultaneous plugin loading and RAM before promotion. No hardware stability claim.

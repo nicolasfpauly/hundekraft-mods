@@ -57,7 +57,7 @@ static void shape(int x,int y,int w,int h,int b,int col){
     for(int i=0;i<2;i++)for(int j=0;j<2;j++)box(x+(i?w-3:1),y+(j?h-3:1),2,2,col);
 }
 static void button(int i,int x,int y,int w,int h){
-    int c=codes[i],on=selected(c);
+    int c=codes[i],on=guarded_knob(c)||selected(c);
     shape(x,y,w,h,on?2:1,on?GREEN:GREY);
     if(i==cursor){
         shape(x,y,w,h,2,WHITE);
@@ -68,7 +68,8 @@ static void draw_map(void){
     int c=codes[cursor];
     label(0,8,3,15,0,blue,"custom");
     label(1,102,3,15,0,white,names[cursor]);
-    if(selected(c))label(2,311,3,15,1,green,"on");
+    if(guarded_knob(c))label(2,311,3,15,1,green,"knob");
+    else if(selected(c))label(2,311,3,15,1,green,"on");
     else label(3,311,3,15,1,white,"off");
     button(0,43,23,14,12);button(1,43,38,14,12);
     for(int i=0;i<4;i++)button(i+2,153+i*36,29,17,17);
@@ -119,7 +120,7 @@ static void tg_draw(void *r,int32_t screen){
     (void)screen;
     int p=page;if(!p)return;
     int rows=op1_panel_rows(r);
-    op1_screen_hash(0,revision*97u+cursor*13u+p+total*211u+enabled*2000u+scope*4000u);
+    op1_screen_hash(0,revision*97u+cursor*13u+p+total*211u+enabled*2000u+scope*4000u+knob_guard*18000u);
     if(!op1_raster_live(r))return;
     if(scale_x[320]!=rows)for(int i=0;i<=320;i++)scale_x[i]=(i*rows+160)/320;
     fb=*(uint16_t**)r;

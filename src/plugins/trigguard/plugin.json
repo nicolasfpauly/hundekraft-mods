@@ -8,7 +8,7 @@
   ],
   "loadable": true,
   "author": "Hundekraft",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "claims": [],
   "settings_title": "TRIGGER GUARD",
   "settings": [
@@ -21,7 +21,7 @@
     },
     {
       "id": "ms",
-      "hint": "Reject repeated notes within this time. OFF bypasses both guards.",
+      "hint": "OFF disables notes and custom buttons. Knob Guard is independent.",
       "group": "KEYS",
       "slot": 4,
       "off": "on",
@@ -97,6 +97,30 @@
       "slot": 8,
       "hint": "Stop tape. In Settings hold SHIFT and press blue for the custom map. Turn white for raw events. Turn orange to exit.",
       "help": "Notes, all physical keys, or your custom set. In Settings hold SHIFT and click blue to edit."
+    },
+    {
+      "id": "knobs",
+      "hint": "All four pushes use Knob MS. Turn off for custom button settings.",
+      "group": "KEYS",
+      "slot": 9,
+      "label": "KNOB GUARD",
+      "type": "onoff",
+      "default": 1,
+      "help": "Stops a worn encoder switch from pushing twice, which flips a page 2 straight back."
+    },
+    {
+      "id": "kms",
+      "hint": "Turn it up a little at a time until one push counts once.",
+      "group": "KEYS",
+      "slot": 10,
+      "needs": "knobs",
+      "label": "KNOB MS",
+      "type": "number",
+      "min": 1,
+      "max": 60,
+      "step": 1,
+      "default": 15,
+      "help": "Push an encoder again this soon after letting go and it counts as a bounce."
     }
   ]
 }

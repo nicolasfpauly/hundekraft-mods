@@ -10,12 +10,14 @@ HK 3.4 · experimental
 
 ## Controls
 
-### Tape · HK 3.4 beta 32 standard
+### Tape · HK 3.4
+
+[Beta 34 test builds and checks](beta34.md). These three replacements have not been tested on hardware.
 
 | Plugin | Controls | Setup |
 | --- | --- | --- |
 | [Cue 0.1.5](dist/cue.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#cue) | Hold Tape and a sound key to assign a number. Tap the key to jump or double-tap to loop the section. Hold Tape alone for the overview. | [Markers on, Scenes off](modules/cue/) |
-| [Count-in 0.1.0](dist/countin.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#countin) | Set Armed Rec to COUNT IN. Press Shift + REC, release, then Play. Mic + REC waits for sound. | [Keep the factory copy in place](modules/countin/) |
+| [Count-in 0.1.3](dist/countin.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#countin) | Set Armed Rec to COUNT IN. Press Shift + REC, release, then Play. Mic + REC waits for sound. | [Keep the factory copy in place](modules/countin/) |
 
 ### Save and rename
 
@@ -37,11 +39,11 @@ Use these three experimental builds together on stock HK 3.4 beta 27. In rename 
 
 ### Scale
 
-[Scale v3](dist/scale.knl?raw=true) · Settings → Notes. Choose a root, scale and mapping. This layout requires the modified Notes menu.
+[Scale 3.1.0](dist/scale.knl?raw=true) · Settings → Notes. Choose a root, scale and mapping. Optional settings-only layout. Leave the factory Scale installed if you prefer the keyboard display.
 
 ### Trigger Guard
 
-[Trigger Guard 2.0.1](dist/trigguard.knl?raw=true) · HK 3.4 beta 27. Choose Custom in Settings → Keys → Protected Keys. Stop Tape and press Shift + blue in Settings to edit the map. Orange exits.
+[Trigger Guard 2.1.0](dist/trigguard.knl?raw=true) · HK 3.4 beta 34. Knob Guard covers all four pushes independently at 15 ms by default. Switch it off to use custom button timings for the encoders. Choose Custom in Settings → Keys → Protected Keys. Stop Tape and press Shift + blue in Settings to edit the map. Orange exits.
 
 ### Capture
 

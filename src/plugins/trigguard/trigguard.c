@@ -49,19 +49,23 @@ static const uint8_t codes[NKEYS]={
 };
 static int physical(int c){return (unsigned)c<54 || (unsigned)(c-BLUE)<4;}
 static volatile uint8_t enabled,bridge,shared,scope;
-static volatile unsigned note_ms,button_ms;
+static volatile unsigned note_ms,button_ms,knob_ms;
+static volatile uint8_t knob_guard;
+static int guarded_knob(int c){return knob_guard && (unsigned)(c-BLUE)<4;}
+static int hold_up(int c){return bridge || guarded_knob(c);}
 static volatile uint32_t mask[2],revision;
 static uint32_t stored;
 static int selected(int c){return (mask[c>>5]>>(c&31))&1u;}
 static int protect(int c){
+    if(guarded_knob(c))return 1;
     return enabled && (scope==CUSTOM ? selected(c) : scope==ALL_KEYS || note_idx[c]);
 }
-static uint32_t span(int c){return (note_idx[c]?note_ms:button_ms)*CYC_MS;}
+static uint32_t span(int c){return (guarded_knob(c)?knob_ms:note_idx[c]?note_ms:button_ms)*CYC_MS;}
 typedef struct {uint64_t due,up; uint8_t down,swallow,held,has_up,raw,owned;} key_state;
 static key_state keys[64];
 static uint64_t any_up;
 static int any_valid;
-static volatile int pending,token;
+static volatile int pending,token,recheck;
 static volatile uint32_t earliest;
 volatile uint32_t tg_dropped;
 static volatile int page, cursor=14;
@@ -86,7 +90,8 @@ static void flush(uint64_t t,int next,op1_key_deliver send){
     for(;;){
         int n=-1;
         for(int c=0;c<64;c++)if(keys[c].held &&
-            (keys[c].due<=t || !bridge || !protect(c) || (next>=0&&next!=c&&!note_idx[c])) &&
+            (keys[c].due<=t || !hold_up(c) || !protect(c) ||
+             (next>=0&&next!=c&&!note_idx[c]&&!guarded_knob(c))) &&
             (n<0||keys[c].due<keys[n].due))n=c;
         if(n<0)break;
         keys[n].held=keys[n].down=0;
@@ -95,6 +100,7 @@ static void flush(uint64_t t,int next,op1_key_deliver send){
     if(changed)schedule();
 }
 static void change(int c,int set){
+    if(guarded_knob(c))return; /* Preserve the saved custom choice while Knob Guard owns the switch. */
     uint32_t b=1u<<(c&31),old=mask[c>>5],v=set?old|b:old&~b;
     if(old!=v){mask[c>>5]=v;revision++;}
 }
@@ -151,7 +157,7 @@ static int tg_input(const op1_input *in){
 }
 static void tg_key(int c,int press,int marked,op1_key_deliver send){
     uint64_t t=now();
-    if(c==TG_TOKEN_CODE&&press==TG_TOKEN){token=0;flush(t,-1,send);return;}
+    if(c==TG_TOKEN_CODE&&press==TG_TOKEN){token=0;recheck=0;flush(t,-1,send);return;}
     int real=!marked&&physical(c)&&(press==0||press==1);
     flush(t,real&&press?c:-1,send);
     token=0;
@@ -163,7 +169,7 @@ static void tg_key(int c,int press,int marked,op1_key_deliver send){
     if(press){
         if(k->held){k->held=0;schedule();tg_dropped+=2;return;}
         if(k->down){tg_dropped++;return;}
-        if((!bridge&&k->has_up&&t-k->up<span(c)) ||
+        if((!hold_up(c)&&k->has_up&&t-k->up<span(c)) ||
            (note_idx[c]&&shared&&any_valid&&t-any_up<span(c))){
             k->swallow=1;tg_dropped++;return;
         }
@@ -172,7 +178,7 @@ static void tg_key(int c,int press,int marked,op1_key_deliver send){
     if(k->held||!k->down){tg_dropped++;return;}
     k->up=t;k->has_up=1;
     if(note_idx[c]){any_up=t;any_valid=1;}
-    if(bridge){k->held=1;k->due=t+span(c);schedule();return;}
+    if(hold_up(c)){k->held=1;k->due=t+span(c);schedule();return;}
     k->down=0;send(c,0);
 }
 static void read_settings(void){
@@ -180,10 +186,14 @@ static void read_settings(void){
     int s=op1_setting_value("trigguard","scope");
     note_ms=ms<10?10:ms>300?300:ms;
     button_ms=b<5?5:b>100?100:b;
+    int ms_knob=op1_setting_value("trigguard","kms");
+    knob_ms=ms_knob<1?1:ms_knob>60?60:ms_knob;
+    knob_guard=op1_setting_value("trigguard","knobs")!=0;
     shared=op1_setting_value("trigguard","windows")==1;
     bridge=op1_setting_value("trigguard","release")!=0;
     enabled=op1_setting_value("trigguard","on")!=0;
     scope=(unsigned)s<=CUSTOM?s:NOTES;
+    if(pending)recheck=1;
 }
 static const char *const ids[]={"guard.lo","guard.hi"};
 static void tg_event(int id,int32_t arg){
@@ -197,7 +207,7 @@ static void tg_event(int id,int32_t arg){
     else if(id==OP1_EV_DISK||(id==OP1_EV_MODE&&arg!=0x0c)|| (id==OP1_EV_TRANSPORT&&op1_tape_transport()!=OP1_TAPE_STOPPED)){
         if(page)panel(CLOSED);
     }else if(id==OP1_EV_SERVICE){
-        if(pending&&!token&&(!enabled||!bridge||(int32_t)((uint32_t)now()-earliest)>=0)){
+        if(pending&&!token&&(recheck||(int32_t)((uint32_t)now()-earliest)>=0)){
             token=1;if(!op1_key_push(TG_TOKEN_CODE,TG_TOKEN))token=0;
         }
         if(revision!=stored){
