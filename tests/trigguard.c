@@ -98,9 +98,15 @@ int main(void){
     advance(150);key(8,1);advance(500);key(8,0);advance(5);tap(8);assert(selected(8));
     turn(1,-1);assert(!selected(8));turn(1,1);assert(selected(8));turn(0,1);turn(1,1);assert(selected(9));
     advance(10);assert(writes);mask[0]=0;tg_event(OP1_EV_BOOT_DONE,0);assert(selected(8)&&selected(9));
+    /* A MAP timestamp cannot suppress or time the first TEST event, or vice versa. */
+    tap(12);assert(!selected(12));
+    turn(2,1);assert(page==TEST);
+    tap(12);assert(history[0].ms==-1);
+    turn(2,-1);assert(page==MAP);
+    tap(12);assert(selected(12));
     turn(2,1);assert(page==TEST);
     key(12,1);advance(83);key(12,0);advance(7);key(12,1);advance(412);key(12,0);
-    assert(total==4&&history[1].ms==83&&history[2].ms==7&&history[3].ms==412);
+    assert(total==4&&history[0].ms==-1&&history[1].ms==83&&history[2].ms==7&&history[3].ms==412);
     screen(320,"test");screen(376,"test");screen(400,"test");
     for(int i=0;i<NKEYS;i++)tap(codes[i]);
     assert(total==4+NKEYS*2&&sent==n);

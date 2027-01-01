@@ -66,8 +66,9 @@ static volatile uint32_t earliest;
 volatile uint32_t tg_dropped;
 static volatile int page, cursor=14;
 static int turns[4];
-static uint64_t prev[64],map_press[64];
-static uint8_t seen[64],map_seen[64];
+/* MAP and TEST never run together. panel() invalidates every timestamp on entry. */
+static uint64_t panel_time[64];
+static uint8_t seen[64];
 typedef struct {int code,press,ms;} raw_event;
 static volatile raw_event history[4];
 static volatile unsigned total;
@@ -99,13 +100,13 @@ static void change(int c,int set){
 }
 static void panel(int p){
     for(int i=0;i<4;i++)turns[i]=0;
-    for(int i=0;i<64;i++)seen[i]=map_seen[i]=0;
+    for(int i=0;i<64;i++)seen[i]=0;
     total=0;page=p;op1_screen_redraw();
 }
 static int panel_key(int c,int press,uint64_t t){
     key_state *k=keys+c;
     int was=k->raw;k->raw=press;
-    if(page==MAP&&!press){map_seen[c]=1;map_press[c]=t;}
+    if(page==MAP&&!press){seen[c]=1;panel_time[c]=t;}
     if(k->owned==2){if(!press)k->owned=0;return 1;}
     if(!page && k->owned){if(!press)k->owned=0;return 1;}
     if(!page)return 0;
@@ -114,15 +115,15 @@ static int panel_key(int c,int press,uint64_t t){
     k->owned=press;
     cursor=index_for(c);
     if(page==MAP){
-        if(press&&!was&&(!map_seen[c]||t-map_press[c]>=120*CYC_MS)){
-            map_seen[c]=1;map_press[c]=t;change(c,!selected(c));
+        if(press&&!was&&(!seen[c]||t-panel_time[c]>=120*CYC_MS)){
+            seen[c]=1;panel_time[c]=t;change(c,!selected(c));
         }
     }else{
         unsigned pos=total%4;
         history[pos].code=c;history[pos].press=press;
-        uint64_t dt=t-prev[c];
+        uint64_t dt=t-panel_time[c];
         history[pos].ms=!seen[c]?-1:dt>=10000ULL*CYC_MS?10000:(int)((uint32_t)dt/CYC_MS);
-        prev[c]=t;seen[c]=1;total++;
+        panel_time[c]=t;seen[c]=1;total++;
     }
     op1_screen_redraw();return 1;
 }
