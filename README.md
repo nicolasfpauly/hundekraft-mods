@@ -20,7 +20,7 @@ HK 3.4 · experimental
 
 ### Tape · HK 3.4
 
-[Beta 34 test builds and checks](beta34.md). These three replacements have not been tested on hardware.
+[Beta 35 builds and checks](beta35.md). These replacements have not been tested on hardware.
 
 | Plugin | Controls | Setup |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ HK 3.4 · experimental
 
 ### Save and rename
 
-Use these four notification updates together on standard HK 3.4 beta 32. Gestures is optional. The source, tests and downloads for this set are on the default branch.
+Use these four notification updates together on standard HK 3.4 beta 35. Gestures is optional. The source, tests and downloads for this set are on the default branch.
 
 | Plugin | Version | Shortcut |
 | --- | --- | --- |
@@ -41,9 +41,9 @@ Use these four notification updates together on standard HK 3.4 beta 32. Gesture
 
 ### Dictate FR
 
-[dictate.knl 0.1.1](dist/dictate.knl?raw=true) · [library.knl 0.5.7](dist/dictate-fr/library.knl?raw=true) · [clipeditor.knl 0.3.9](dist/dictate-fr/clipeditor.knl?raw=true)
+[dictate.knl 0.1.1](dist/dictate.knl?raw=true) · [library.knl 0.7.4](dist/library.knl?raw=true) · [clipeditor.knl 0.3.31](dist/clipeditor.knl?raw=true)
 
-Use these three experimental builds together on stock HK 3.4 beta 27. In rename mode, hold **MIC** for one French word and release to recognise it. Personalise the 20 words in **Settings → Dictate → Learn**. [Controls, vocabulary and test results](src/plugins/dictate/README.md).
+Use these three experimental builds together on stock HK 3.4 beta 35. In rename mode, hold **MIC** for one French word and release to recognise it. Personalise the 20 words in **Settings → Dictate → Learn**. [Controls, vocabulary and test results](src/plugins/dictate/README.md).
 
 ### Scale
 
@@ -61,7 +61,7 @@ Use these three experimental builds together on stock HK 3.4 beta 27. In rename 
 
 ![Four OP-1 notifications with the FX, LFO, sequencer and Library symbols](images/notifications.gif)
 
-The word comes first, followed by the context symbol and a countdown or tick. The shared renderer runs on standard HK 3.4 beta 32.
+The word comes first, followed by the context symbol and a countdown or tick. The shared renderer runs on standard HK 3.4 beta 35.
 
 [Integration and controls](src/plugins/notifications/README.md) · [Renderer](src/shared/notifications.h) · [Visual demo 0.2.1](dist/notifications.knl?raw=true)
 
