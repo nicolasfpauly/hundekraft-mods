@@ -48,6 +48,6 @@ The loader budget includes the image, BSS, alignment and import stubs. File size
 - Transfer stores the two announcements in lossless 64-sample blocks. All 139,295 samples matched the original. Test streaming on an empty tape before use.
 - Qatsi reuses repeated raster spans across 999 sprites. All spans compared exactly.
 - Speak interns repeated decision tests in the pronunciation tree. Acoustic tables are unchanged.
-- Selected feature builds use size optimisation. Cue and Qatsi retain the default flags to avoid unavailable runtime imports. Ploc and Plocctrl retain their existing API 1 link.
+- Selected feature builds use size optimisation. Cue and Qatsi retain the default flags to avoid unavailable runtime imports. The table retains the legacy Ploc pair for comparison. For installation use [standalone Ploc 0.7.0-hk35](https://github.com/nicolasfpauly/ploc.knl/blob/review/hk34-beta35/plugins/hundekraft-3.4/ploc.knl) alone. It uses 26,602 bytes including all controls, 442 bytes less than the pair.
 
 The separate Clip Editor repository now includes the 0.3.31 sources from this repository. Cue uses the 0.1.6 fitted range. Count-in, Trigguard and Scale include the beta 34 review changes. The archived Dictate-FR pair is excluded.
