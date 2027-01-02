@@ -1,1 +1,2 @@
-{"name":"expression","kind":"feature","symbol":"FEATURE_expression","sources":["expression.c"],"loadable":true,"claims":[],"version":"6"}
+{
+  "cflags": ["-Os"],"name":"expression","kind":"feature","symbol":"FEATURE_expression","sources":["expression.c"],"loadable":true,"claims":[],"version":"7"}

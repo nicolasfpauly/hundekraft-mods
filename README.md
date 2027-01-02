@@ -1,5 +1,13 @@
 # Hundekraft Mods
 
+## Beta 35 review
+
+Original OP-1 · HK 3.4 beta 35 · Blackfin GCC 7.3.0. Local SDK checks only. Hardware testing pending.
+
+[All 26 builds and RAM measurements](beta35.md)
+
+
+
 Plugins and shortcuts for the original OP-1.
 
 HK 3.4 · experimental
@@ -16,7 +24,7 @@ HK 3.4 · experimental
 
 | Plugin | Controls | Setup |
 | --- | --- | --- |
-| [Cue 0.1.5](dist/cue.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#cue) | Hold Tape and a sound key to assign a number. Tap the key to jump or double-tap to loop the section. Hold Tape alone for the overview. | [Markers on, Scenes off](modules/cue/) |
+| [Cue 0.1.6](dist/cue.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#cue) | Hold Tape and a sound key to assign a number. Tap the key to jump or double-tap to loop the section. Hold Tape alone for the overview. | [Markers on, Scenes off](modules/cue/) |
 | [Count-in 0.1.3](dist/countin.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#countin) | Set Armed Rec to COUNT IN. Press Shift + REC, release, then Play. Mic + REC waits for sound. | [Keep the factory copy in place](modules/countin/) |
 
 ### Save and rename
@@ -43,11 +51,11 @@ Use these three experimental builds together on stock HK 3.4 beta 27. In rename 
 
 ### Trigger Guard
 
-[Trigger Guard 2.1.0](dist/trigguard.knl?raw=true) · HK 3.4 beta 34. Knob Guard covers all four pushes independently at 15 ms by default. Switch it off to use custom button timings for the encoders. Choose Custom in Settings → Keys → Protected Keys. Stop Tape and press Shift + blue in Settings to edit the map. Orange exits.
+[Trigger Guard 2.1.0](dist/trigguard.knl?raw=true) · HK 3.4 beta 35. Knob Guard covers all four pushes independently at 15 ms by default. Switch it off to use custom button timings for the encoders. Choose Custom in Settings → Keys → Protected Keys. Stop Tape and press Shift + blue in Settings to edit the map. Orange exits.
 
 ### Capture
 
-[Capture 0.2.0](dist/capture.knl?raw=true) · HK 3.4 beta 25. Open Capture in Qennel for stills, live preview and GIFs.
+[Capture 0.2.1](dist/capture.knl?raw=true) · HK 3.4 beta 35. Open Capture in Qennel for stills, live preview and GIFs.
 
 ### Notifications
 

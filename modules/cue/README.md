@@ -1,4 +1,4 @@
-# cue.knl 0.1.5
+# cue.knl 0.1.6
 
 [Download cue.knl](../../dist/cue.knl?raw=true) · [Guide](https://nicolasfpauly.github.io/Qennel/knl/#cue)
 
@@ -12,7 +12,7 @@ Hold Tape throughout each gesture. Numbers refer to the eight sound keys.
 * Tap to jump. A jump can suspend an existing loop.
 * Double-tap the same key within 350 ms to jump and loop to the next numbered marker in time. The last cue has no following section.
 * Click orange near a cue (within three screen pixels) to unlink the number without deleting the marker.
-* Hold Tape alone for one second for an overview of all four tracks. Release to restore the normal view. A sound key or knob turn cancels the overview. Clip colouring is disabled.
+* Hold Tape alone for one second for an overview from the first clip start to the last clip end across all four tracks. Gaps stay in proportion. Cues and the playhead outside this range are hidden in the overview. An empty tape shows all six minutes. Release to restore the normal view. A sound key or knob turn cancels the overview. Clip colouring is disabled.
 
 The last numbered marker at or before the playhead is white. Other badges use 45% brightness. Before the first cue all are dimmed. The current cue wins collisions at normal zoom. In the overview, crowded numbers spread out in time order and ticks mark the exact positions.
 

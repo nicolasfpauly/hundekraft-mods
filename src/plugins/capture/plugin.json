@@ -1,1 +1,2 @@
-{"name":"capture","kind":"feature","symbol":"FEATURE_capture","loadable":true,"sources":["capture.c"],"claims":[],"cold":true,"author":"Nicolas Franck Pauly","version":"0.2.0"}
+{
+  "cflags": ["-Os"],"name":"capture","kind":"feature","symbol":"FEATURE_capture","loadable":true,"sources":["capture.c"],"claims":[],"cold":true,"author":"Nicolas Franck Pauly","version":"0.2.1"}

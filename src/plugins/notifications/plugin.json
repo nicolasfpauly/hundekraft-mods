@@ -1,1 +1,2 @@
-{"name":"notifications","kind":"feature","loadable":true,"symbol":"FEATURE_notifications","sources":["notifications.c"],"claims":["view:notifications"],"author":"nfp","version":"0.2.1"}
+{
+  "cflags": ["-Os"],"name":"notifications","kind":"feature","loadable":true,"symbol":"FEATURE_notifications","sources":["notifications.c"],"claims":["view:notifications"],"author":"nfp","version":"0.2.1"}

@@ -1,4 +1,5 @@
 {
+  "cflags": ["-Os"],
   "name": "trigguard",
   "kind": "feature",
   "cold": true,

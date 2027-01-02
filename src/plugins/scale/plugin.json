@@ -1,4 +1,5 @@
 {
+  "cflags": ["-Os"],
   "name": "scale",
   "kind": "feature",
   "symbol": "FEATURE_scale",

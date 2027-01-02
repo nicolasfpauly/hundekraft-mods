@@ -35,7 +35,8 @@ static int op1_setting_get(const char *f,const char*k,int d){return db[k[1]-49][
 static void op1_setting_set(const char*f,const char*k,int v){db[k[1]-49][k[3]-49]=v;}
 static int op1_tape_markers_get(int *a,int count){if(num>=0)memcpy(a,m,num*4);return num;}
 static int op1_tape_markers_set(int *a,int count){assert(count<=32);for(int i=1;i<count;i++)assert(a[i]>a[i-1]);num=count;memcpy(m,a,count*4);return 0;}
-static int op1_tape_clips_get(int t,op1_tape_clip *c,int max){*c=(op1_tape_clip){0,44100};return 1;}
+static op1_tape_clip takes[4]={{0,360*44100}};
+static int op1_tape_clips_get(int t,op1_tape_clip *c,int max){if(!takes[t].stop)return 0;assert(max>0);*c=takes[t];return 1;}
 #include "../src/cue.c"
 static int key(int k,int d){op1_input in={1,k,d,0,0,2,0};return input(&in);}
 static void tap(int k,int dt){assert(key(k,1));simclock+=400000u*dt;service();assert(key(k,0));service();}
@@ -99,5 +100,18 @@ int main(void){
  op1_input shifted={1,4,1,1,0,2,0};assert(!input(&shifted)&&!tape);
  assert(!key(4,1));num=-1;tap(keys[1],650);assert(cue[1]==44100);
  num=32;tap(keys[1],30);simclock+=400000u*400;service();assert(prev==-1);
- puts("OK: 8 keys, hold, jump, section, duplicate, unlink, recording, full map, overview, dim badges, Punch arm and record, three panels, short raster, redraw hash, tape switch, native delete");
+ takes[0]=(op1_tape_clip){70*44100,90*44100};
+ takes[3]=(op1_tape_clip){10*44100,30*44100};
+ assert(snapshot()&&view_start==10*44100&&view_stop==90*44100);
+ assert(!inside(0)&&!inside(END)&&column(50*44100)==160);
+ assert(lanes[3][0]&&lanes[3][79]&&!lanes[3][80]);
+ assert(!lanes[0][239]&&lanes[0][240]&&lanes[0][319]);
+ overview=1;pos=0;memset(frame,0,sizeof frame);draw();
+ assert(!frame[319*256+113]&&frame[319*256+130]!=65535);
+ memset(takes,0,sizeof takes);
+ assert(snapshot()&&view_start==0&&view_stop==END&&!lanes[0][319]);
+ assert(column(END-1)==319&&column(END/2)==160);
+ takes[2]=(op1_tape_clip){123,124};
+ assert(snapshot()&&lanes[2][0]&&lanes[2][319]);
+ puts("OK: fitted range, gaps, empty tape, single sample, cropped cues, 8 keys, hold, jump, section, duplicate, unlink, recording, full map, overview, dim badges, Punch arm and record, three panels, short raster, redraw hash, tape switch, native delete");
 }

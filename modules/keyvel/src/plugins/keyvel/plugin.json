@@ -1,4 +1,5 @@
 {
+  "cflags": ["-Os"],
   "name": "keyvel",
   "kind": "feature",
   "symbol": "FEATURE_keyvel",

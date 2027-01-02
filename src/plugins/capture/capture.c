@@ -12,10 +12,13 @@
 #define FAST 16379
 #define NEXT 16378
 #define WINDOW 8
-static uint16_t images[2][400*200], cache[64], history[WINDOW][12];
-static unsigned plane,fast,delta;
+static uint16_t frame[400*200], cache[64], history[WINDOW][12];
+/* Compare before overwriting. Only the equality bit is needed by the wire
+ * encoder. Pack continuously across the 188-pixel rows on the 376 panel. */
+static uint8_t same[400*200/8];
+static unsigned fast,delta;
+static inline unsigned unchanged(unsigned i){return same[i>>3] & (1u<<(i&7));}
 static volatile unsigned burst;
-#define frame (images[plane])
 #define block (history[seq & 7])
 static volatile int armed,ready,request;
 static unsigned width,offset,seq;
@@ -39,11 +42,16 @@ static void overlay(void *r,int32_t screen){
     const uint16_t *pix=*(const uint16_t**)r;
     if(!pix||(w!=320&&w!=376&&w!=400)||w>((uint32_t*)r)[3]||((uint32_t*)r)[2]!=512)return;
     if(width!=w)delta=0;
-    plane^=1;
-    unsigned j=0;
+    unsigned j=0,bits=0;
     for(unsigned x=w;x>0;x--){
         const uint16_t *p=pix+(x-1)*256;
-        for(unsigned y=0;y<w/2;y++)frame[j++]=p[y];
+        if(!delta){
+            for(unsigned y=0;y<w/2;y++)frame[j++]=p[y];
+        }else for(unsigned y=0;y<w/2;y++,j++){
+            if(frame[j]==p[y])bits|=1u<<(j&7);
+            frame[j]=p[y];
+            if((j&7)==7){same[j>>3]=(uint8_t)bits;bits=0;}
+        }
     }
     width=w;offset=seq=0;
     for(unsigned i=0;i<64;i++)cache[i]=0;
@@ -77,9 +85,9 @@ static void event(int id,int32_t arg){
             unsigned p=frame[offset];
             if(fast){
                 unsigned start=offset;
-                if(delta&&p==images[plane^1][offset]){
+                if(delta&&unchanged(offset)){
                     offset++;
-                    while(offset<end&&offset-start<2048&&frame[offset]==images[plane^1][offset])offset++;
+                    while(offset<end&&offset-start<2048&&unchanged(offset))offset++;
                     block[i++]=offset-start;
                     continue;
                 }

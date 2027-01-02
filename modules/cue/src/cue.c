@@ -125,20 +125,38 @@ static int active_at(int head){
  return best;
 }
 // Cache a timeline per track, keeping tape operations out of draw().
+static int view_start,view_stop=END;
+static int inside(int pos){return pos>=view_start&&pos<=view_stop;}
 static int column(int pos){
- if(pos<=0)return 0;
- if(pos>=END)return 319;
- return (int)((uint32_t)pos*64u/(END/5u));
+ if(pos<=view_start)return 0;
+ if(pos>=view_stop)return 319;
+ // Half-width multiplication keeps a six-minute span within uint32_t.
+ unsigned span=view_stop-view_start,p=(unsigned)(pos-view_start)*160u;
+ return (p/span)*2+((p%span)*2>=span);
 }
 static int snapshot(void){
+ // The four tracks share a 512-clip pool.
+ int off[5]={0},first=END,last=0;
  for(int t=0;t<4;t++){
-  int m=op1_tape_clips_get(t,clips,512);
-  if(m<0||m>512)return 0;
+  int room=512-off[t],m=op1_tape_clips_get(t,clips+off[t],room);
+  if(m<0||m>room)return 0;
+  off[t+1]=off[t]+m;
+  for(int j=off[t];j<off[t+1];j++){
+   int a=clips[j].start,b=clips[j].stop;
+   if(a<0||b>END||b<=a)continue;
+   if(a<first)first=a;
+   if(b>last)last=b;
+  }
+ }
+ view_start=last>first?first:0;
+ view_stop=last>first?last:END;
+ for(int t=0;t<4;t++){
   for(int x=0;x<320;x++)lanes[t][x]=0;
-  for(int j=0;j<m;j++){
-   int a=column(clips[j].start),b=column(clips[j].stop);
-   if(b<=a)b=a+1;
-   for(int x=a;x<b;x++)lanes[t][x]=1;
+  for(int j=off[t];j<off[t+1];j++){
+   int a=clips[j].start,b=clips[j].stop;
+   if(a<0||b>END||b<=a)continue;
+   int end=320-column(view_start+(view_stop-b));
+   for(int x=column(a);x<end;x++)lanes[t][x]=1;
   }
  }
  return 1;
@@ -186,10 +204,10 @@ static void draw(void){
  int active=active_at(head),wide=overview&&!pu_mode;
  // Direct pixels must contribute to HK frame detection, including record-only frames.
  uint32_t sig=0x43554500u+(unsigned)(active+1);
- if(wide)sig^=0x80000000u+lane_revision*321u+column(head);
+ if(wide)sig^=0x80000000u+lane_revision*321u+(inside(head)?column(head):320);
  for(int i=0;i<8;i++){
     int pos=cue[i];
-    int x=pos<0?-1:wide?column(pos):px(pos,head,k);
+    int x=(pos<0||(wide&&!inside(pos)))?-1:wide?column(pos):px(pos,head,k);
     sig=sig*16777619u^(unsigned)(x<0||x>319?320:x);
  }
  op1_screen_hash(0,sig);
@@ -204,7 +222,7 @@ static void draw(void){
    int bottom=157*w/320;
    if(r[1]<(unsigned)bottom)bottom=(int)r[1];
    int compact=bottom<152*w/320;
-   int cursor=column(head);
+   int cursor=inside(head)?column(head):-1;
    for(int x=0;x<w;x++){
      int col=x*320/w;
      uint16_t *line=fb+(w-1-x)*256;
@@ -220,7 +238,7 @@ static void draw(void){
  }
  // Active cue gets first choice of label space at normal zoom.
  int order[8],num=0;
- for(int i=0;i<8;i++)if(cue[i]>=0){
+ for(int i=0;i<8;i++)if(cue[i]>=0&&(!wide||inside(cue[i]))){
     int j=num++;
     while(j&&(wide?cue[order[j-1]]>cue[i]:i==active)){order[j]=order[j-1];j--;}
     order[j]=i;

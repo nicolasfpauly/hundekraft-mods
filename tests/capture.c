@@ -46,6 +46,14 @@ static void test(unsigned w){
     cmd(NEXT);overlay(&r,0);cmd(0);check(0);
     assert(words[3]==340 && words[5]==1);
     cmd(1);check(1);assert(words[2]==2048);
+    while(offset<w*w/2){unsigned n=seq+1;if(burst)tick();else cmd(n);check(n);}
+    for(unsigned i=0;i<w*w/2;i++)if((i*17u%31)<9)
+        fb[w-1-i/(w/2)][i%(w/2)]=0;
+    cmd(NEXT);overlay(&r,0);cmd(0);check(0);
+    for(unsigned i=0;i<w*w/2;i++){
+        assert(!!unchanged(i)==(i*17u%31>=9));
+        assert(frame[i]==(unchanged(i)?65535:0));
+    }
     cmd(FIN);tick();assert(!used && !ready && !armed);
 }
 int main(void){test(320);test(376);test(400);puts("Capture legacy, burst, retry, delta and stop OK");}
