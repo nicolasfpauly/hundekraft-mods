@@ -63,7 +63,7 @@ static void lt_trim(int end,int d,int exact){
   int n=(lt_distance(s-origin)+step/2)/step;
   int grid=origin+(end?1:-1)*n*step;
   for(int k=-1;k<te.non;k++){
-   int q=k<0?grid:te.on[k],dist=lt_distance(q-s);
+   int q=k<0?grid:te_onset(k),dist=lt_distance(q-s);
    if(q>=lo&&q<=hi&&dist<best){closest=q;best=dist;}
   }
   if(best<clampi(lt.rate>>6,260,1800)&&closest!=(end?te.s1:te.s0))lt_pulse(closest);
@@ -101,7 +101,7 @@ static void lt_slide(int delta){
   int offset=edge?len:0,anchor=raw+offset;
   int grid=((anchor+step/2)/step)*step;
   for(int j=0;j<=te.non;j++){
-   int target=j==te.non?grid:te.on[j],candidate=target-offset;
+   int target=j==te.non?grid:te_onset(j),candidate=target-offset;
    int distance=lt_distance(candidate-raw);
    if(candidate<0||candidate>limit||distance>=best)continue;
    best=distance;start=candidate;snap=target;

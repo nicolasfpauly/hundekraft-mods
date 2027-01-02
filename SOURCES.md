@@ -8,8 +8,8 @@ If you’re working on HK 3.5, these are the source files behind the [NFP guide]
 | --- | --- | --- |
 | Cue 0.1.5 | [Source, badges and tests](modules/cue/) | 3.4 β32. Check Tape shortcuts, marker persistence and redraw on short display buffers. |
 | Count-in 0.1.0 | [Source and tests](modules/countin/) | 3.4 β32. Check the factory override, first recording beat and live input threshold. |
-| Clip Editor 0.3.30 | [Editor and save logic](modules/clipeditor/src/pair/clipeditor) | 3.4 β32. Check Lift timing, clip boundaries and replacement on a scratch tape. Use the standard build. |
-| Library 0.7.3 | [Browser and loops](modules/library/src/pair/library) · [Storage](modules/library/src/pair/common) | 3.4 β32. Check [Finder sync](modules/library/#finder-sync), export receipts and four-track loop metadata. |
+| Clip Editor 0.3.31 | [Editor and save logic](modules/clipeditor/src/pair/clipeditor) | 3.4 β35. Check Lift timing, clip boundaries and replacement on a scratch tape. Use the standard build. |
+| Library 0.7.4 | [Browser and loops](modules/library/src/pair/library) · [Storage](modules/library/src/pair/common) | 3.4 β35. Check [Finder sync](modules/library/#finder-sync), export receipts and four-track loop metadata. |
 | Transfer 2.0.0 | [Plugin](https://github.com/nicolasfpauly/transfer.knl/tree/main/src/plugins/transfer) · [USB changes](https://github.com/nicolasfpauly/transfer.knl/tree/main/firmware) | 3.4 β27 **requires the USB bridge**. Review the firmware changes separately. Third-party voice samples have separate credits in the README. |
 
 ## Sound and keys
@@ -32,7 +32,7 @@ These paths are relative to this repository. Start with the manifest in each plu
 | Capture 0.2.0 | [Capture](src/plugins/capture) | 3.4 β25. Check frame deltas and retry handling with Qennel. |
 | Dictate FR 0.1.1 | [Recogniser](src/plugins/dictate) · [Clients](modules/dictate-fr) | Experimental β27 set with Library 0.5.7 and Clip Editor 0.3.9. Keep these clients separate from the standard set. |
 | Browser 0.6.11 | [Manifest](src/plugins/browser) · [Naming](src/naming/naming.c) | Test synth and library audition independently. |
-| FX Presets 0.4.7 | [Manifest](src/plugins/fxpresets) · [Save logic](src/kennel/kn_fxpre.c) | Exercise FX, LFO and sequencer save, rename and cancel. |
+| FX Presets 0.4.8 | [Manifest](src/plugins/fxpresets) · [Save logic](src/kennel/kn_fxpre.c) | Exercise FX, LFO and sequencer save, rename and cancel. |
 | Gestures 0.4.0 | [Shared profile](src/plugins/gestures) | Check both linked and standalone controls. Test with Browser, FX Presets, Library and Clip Editor. |
 | Scale v3 | [Scale](src/plugins/scale) | The guide’s layout depends on the modified Notes menu. |
 | Trigguard 2.0.1 | [Switch filter and display](src/plugins/trigguard) | Test repeated presses, short dropouts, release and held modifiers. |

@@ -1,4 +1,4 @@
-# Library 0.7.3
+# Library 0.7.4
 
 [Controls and current release](https://github.com/nicolasfpauly/library.knl)
 

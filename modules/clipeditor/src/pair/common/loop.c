@@ -125,7 +125,7 @@ static int ce_jump(int dir){
   if(i<0){
    if(dir<0&&before<0)continue;
    pos=lt_source((dir<0?before:after)-base);
-  }else if(i<te.non)pos=te.on[i];
+  }else if(i<te.non)pos=te_onset(i);
   else pos=lt_source(ce_marks[i-te.non]-base);
   if((pos-te.head)*dir>0&&(best-pos)*dir>0)best=pos;
  }
@@ -257,7 +257,7 @@ static void lt_trim(int end,int d,int exact){
    }
   }
   if(!join&&s!=lo&&s!=hi)for(int i=-1;i<te.non+ce_mark_count;i++){
-   if(i>=0&&i<te.non)q=te.on[i];
+   if(i>=0&&i<te.non)q=te_onset(i);
    if(i>=te.non){
     q=lt_source(ce_marks[i-te.non]-lt_origin());
    }
@@ -346,7 +346,7 @@ static void lt_slide(int delta){
   int offset=(edge?lt_length():0)+(lt_in()-te.s0),anchor=raw+offset;
   int target=lt_nearest(anchor),candidate=target-offset;
   for(int i=-1;i<te.non+ce_mark_count;i++){
-   if(i>=0)candidate=i<te.non?te.on[i]-edge*len:ce_marks[i-te.non]-lt_origin()-offset;
+   if(i>=0)candidate=i<te.non?te_onset(i)-edge*len:ce_marks[i-te.non]-lt_origin()-offset;
    int distance=lt_distance(candidate-raw);
   if(candidate<floor||candidate>limit||distance>=best)continue;
   best=distance;start=candidate;snap=candidate+(edge?len:0);

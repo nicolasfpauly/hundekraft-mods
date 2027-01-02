@@ -544,9 +544,11 @@ static void lp_keys_draw(int row,unsigned mask,unsigned solo){
         const int x0=((2560+157*t)*cl_rows+1600)/3200;
         int mute=!focus && !(mask&(1u<<t));
         int dim=focus && focus!=(1u<<t);
-        const uint8_t *a=digits+t*side*side;
-        for(int y=0;y<side && y0+y<cl_cols;y++)for(int x=0;x<side;x++){
-            unsigned alpha=a[y*side+x];
+        unsigned left=0,count=0;
+        for(int y=0;y<side;y++)for(int x=0;x<side;x++){
+            if(!x){left=*digits++;count=*digits++;}
+            unsigned alpha=(unsigned)x-left<count ? *digits++ : 0;
+            if(y0+y>=cl_cols)continue;
             uint8_t rgb[4]={0,0,0,255};
             if(mute){
                 if(!x||!y||x==side-1||y==side-1)alpha=150;
@@ -595,12 +597,12 @@ static void lib_draw(void *r)
     }
     op1_screen_hash(0,(h*33+lp.mask)*33+solo);
     cl_rect(r,0,0,320,160,cl_black);
-    const uint16_t *ear=cl_rows==400?ear_400:cl_rows==376?ear_376:ear_320;
+    const uint8_t *ear=cl_rows==400?ear_400:cl_rows==376?ear_376:ear_320;
     const int ew=cl_rows==400?EAR_W_400:cl_rows==376?EAR_W_376:EAR_W_320;
     const int eh=cl_rows==400?EAR_H_400:cl_rows==376?EAR_H_376:EAR_H_320;
     const int ex=cl_xedge[14],ey=cl_yedge[9];
     for(int yy=0;yy<eh&&ey+yy<cl_cols;yy++)for(int xx=0;xx<ew&&ex+xx<cl_rows;xx++)
-        cl_fb[(cl_rows-1-ex-xx)*256+ey+yy]=ear[yy*ew+xx];
+        cl_fb[(cl_rows-1-ex-xx)*256+ey+yy]=ear_palette[ear[yy*ew+xx]];
     static const char *const names[6]={"clips","loop","recording","files","sampler","drum"};
     const int src=blue_cursor;
     int row=lp_row(src);

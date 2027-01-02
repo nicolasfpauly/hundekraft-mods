@@ -79,7 +79,7 @@ static inline void nf_art(void *r,int ref){
 #include "notification_icons.h"
 /* 64 clock positions. Reveal tick in two strokes. */
 static inline void nf_draw_kind(void *r,unsigned row,unsigned ms,unsigned context){
-    if(!r || row>=NF_COUNT || ms>=2200 || context>NI_LIBRARY) return;
+    if(!r || row>=NF_COUNT || ms>=2200 || context!=NI_LIBRARY) return;
     int scale=op1_dev_scale(),lw=scale+scale/2;
     int done=row==NF_SAVED || row==NF_RENAMED || (row!=NF_CANCELLED && ms>=1600);
     int indicator=row!=NF_CANCELLED && row!=NF_FULL;

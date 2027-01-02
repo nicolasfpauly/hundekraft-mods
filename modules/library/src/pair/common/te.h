@@ -29,7 +29,9 @@ typedef struct {
     volatile int32_t scrub;                  /* scrub speed Q16 (decays) */
     uint32_t hfrac;                          /* head fraction Q16 */
     int16_t *pk, *pk_lo; int32_t npk; volatile int32_t pk_done;   /* peaks: max |x| per TE_PK samples from a0; samples scanned */
-    int32_t on[TE_MAXON]; int32_t non;       /* detected peaks (absolute) */
+    /* Onsets are detected at exact peak indices. Keep the scan origin
+     * even when a later trim moves the start of the selection. */
+    uint16_t on[TE_MAXON]; int32_t on_base, non;
     uint8_t job, pass, jfade, jcurve; int32_t ja, jb, jpos, jparam; int64_t jacc; int32_t jpeak;   /* the job (main loop) */
     uint8_t mode, fd_shape, fd_curve, fd_pct; int16_t gain_db2;   /* UI: gain in 0.5 dB */
     uint8_t inv, jinv, dup_n;                /* inv: gain mode inverts too (the job keeps jinv); dup_n: copies 1..16, TE_DUP_FILL */
@@ -38,6 +40,8 @@ typedef struct {
     int16_t *buf, *ubuf;                     /* work buffers of TE_STEP samples */
 } te_state;
 static te_state te;
+_Static_assert((TE_MAXLEN+TE_PK-1)/TE_PK<=65536,"onset index overflow");
+static inline int32_t te_onset(int i){ return te.on_base+(int32_t)te.on[i]*TE_PK; }
 
 /* platform (tapeedit.c, or the host test) */
 static int  te_io_read(int t, int32_t pos, int16_t *d, int n);           /* samples of track t's audio: 1 = ok */

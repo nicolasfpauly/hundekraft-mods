@@ -258,7 +258,10 @@ int kn_fxp_json(const char *t, int n, char *type, int16_t *w) { return kn_pk_jso
 #define KN_PK_NAMEC 13
 #define KN_PK_ROWS  (KN_FXP_MAX + KN_FAC_N)                     /* op1.db's rows and the factory presets */
 static int32_t c_id[KN_PK_ROWS];
-static uint8_t c_type[KN_PK_ROWS];
+/* add_row appends contiguous type groups. Sorting a saved preset
+ * only moves rows within its own group, leaving these starts valid. */
+_Static_assert(KN_PK_ROWS<=65535,"preset group offset overflow");
+static uint16_t c_first[KN_FXP_TYPES];
 static char c_name[KN_PK_ROWS][KN_PK_NAMEC + 1];
 static char c_types[KN_FXP_TYPES][KN_FXP_TYPE + 1];
 static int nrows, ntypes;
@@ -270,7 +273,16 @@ static int ok_k(int k, int i) { return k >= 0 && k == ck && i >= 0 && i < nrows;
 int kn_pk_n(int k) { return k >= 0 && k == ck ? nrows : 0; }
 int32_t kn_pk_id(int k, int i) { return ok_k(k, i) ? c_id[i] : -1; }
 const char *kn_pk_name(int k, int i) { return ok_k(k, i) ? c_name[i] : 0; }
-const char *kn_pk_type(int k, int i) { return ok_k(k, i) && c_type[i] < ntypes ? c_types[c_type[i]] : 0; }
+const char *kn_pk_type(int k, int i)
+{
+    if (!ok_k(k,i) || !ntypes) return 0;
+    int lo=0, hi=ntypes;
+    while (hi-lo>1) {
+        int mid=(lo+hi)/2;
+        if (c_first[mid]<=i) lo=mid; else hi=mid;
+    }
+    return c_types[lo];
+}
 int kn_pk_find_type(int k, const char *type, int len, int *first)
 {
     *first = 0;
@@ -279,12 +291,9 @@ int kn_pk_find_type(int k, const char *type, int len, int *first)
     if (k != ck) return 0;
     int t = 0;
     while (t < ntypes && !sneq(type, len, c_types[t])) t++;
-    int i = 0;
-    while (i < nrows && c_type[i] != t) i++;
-    *first = i;
-    int e = i;
-    while (e < nrows && c_type[e] == t) e++;
-    return t < ntypes ? e - i : 0;
+    if (t==ntypes) { *first=nrows; return 0; }
+    *first=c_first[t];
+    return (t+1<ntypes ? c_first[t+1] : nrows)-*first;
 }
 int kn_pk_find_id(int k, int32_t id) { for (int i = 0; i < kn_pk_n(k); i++) if (c_id[i] == id) return i; return -1; }
 int kn_pk_cached(void) { return ck; }
@@ -334,9 +343,9 @@ static void add_row(const char *type, const char *name, int32_t id)
     if (r >= KN_PK_ROWS) return;
     if (!ntypes || scmp(c_types[ntypes - 1], type)) {             /* a new type (rows come grouped by type) */
         if (ntypes >= KN_FXP_TYPES) return;
+        c_first[ntypes]=(uint16_t)r;
         scpy(c_types[ntypes++], type, KN_FXP_TYPE);
     }
-    c_type[r] = (uint8_t)(ntypes - 1);
     c_id[r] = id;
     scpy(c_name[r], name, KN_PK_NAMEC);
     nrows++;
@@ -634,6 +643,7 @@ const kn_fxp_ops_t kn_fxp_impl = { h_find_type, kn_pk_id, kn_pk_name, kn_pk_type
 /* ================= the OP-1 side ================= */
 #include "../op1_synth.h"
 #include "../op1_feature.h"
+#define NFP_PRESET_ICONS 1
 #include "../shared/notification_status.h"
 #include "../op1_link.h"
 #include "../plugins/gestures/gesture_api.h"

@@ -1,6 +1,7 @@
 /* Generated from R246 save.svg and opfont.svg by stock-icons/generate.py. */
 enum { NI_SYNTH, NI_DRUM, NI_FX, NI_LFO, NI_SEQ, NI_SEQD, NI_LIBRARY };
 static const int16_t nf_segments[][5]={
+#ifndef NFP_PRESET_ICONS
 {926,-300,914,-360,0},
 {914,-360,881,-408,0},
 {881,-408,832,-441,0},
@@ -98,6 +99,7 @@ static const int16_t nf_segments[][5]={
 {60,-79,78,-52,0},
 {78,-52,84,-19,0},
 {0,526,0,-15,0},
+#endif
 {-758,-454,758,-454,0},
 {758,-454,758,454,0},
 {758,454,-758,454,0},
@@ -164,6 +166,11 @@ static const int16_t nf_segments[][5]={
 {224,-320,224,-192,0},
 };
 static const uint16_t nf_symbols[][3]={
+#ifdef NFP_PRESET_ICONS
+{0,0,0},{0,0,0},{0,13,1515},{13,38,1815},{38,42,1792},{38,42,1792},
+/* The initial default context can be Library until the first selection. */
+{42,64,896},
+#else
 {0,53,1853},
 {53,97,853},
 {97,110,1515},
@@ -171,6 +178,7 @@ static const uint16_t nf_symbols[][3]={
 {135,139,1792},
 {135,139,1792},
 {139,161,896},
+#endif
 };
 static inline void nf_badge(void *r,int kind,int x,int y,int width){
     static const uint8_t blue[]={105,142,255,255}, cyan[]={69,198,250,255},

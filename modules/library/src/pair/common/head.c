@@ -309,8 +309,8 @@ static void lt_draw(void*r){
  
  if(flash)wheel(r,lt_x(lt.snap,mid,span),49,8,c_white);
  if(shift_held)for(int i=0;i<te.non;i++){
-  if(te.on[i]<mid-span||te.on[i]>mid+span)continue;
-  cl_rect(r,lt_x(te.on[i],mid,span),127,2,2,c_grey);
+  if(te_onset(i)<mid-span||te_onset(i)>mid+span)continue;
+  cl_rect(r,lt_x(te_onset(i),mid,span),127,2,2,c_grey);
  }
  // Project each beat independently to prevent cumulative pixel drift.
  int step=lt_grid_step(),bar=lt.grid==3?1:4<<lt.grid;

@@ -111,7 +111,27 @@ void run(int code,int m,int scr,int k){
  assert(kn_pk_rename(k,hn.id,"test")==0);assert(kn_pk_lookup(k,hn.type,"test")==hn.id);up();mode_v=0;pump();
  printf("PASS %s %d\n",hn.type,k);
 }
+static void test_groups(void){
+ ck=0;nrows=ntypes=0;
+ int first=-1;
+ assert(!kn_pk_type(0,0)&&!kn_pk_find_type(0,"missing",7,&first)&&first==0);
+ for(int t=0;t<KN_FXP_TYPES;t++){
+  char name[12];snprintf(name,sizeof name,"group%d",t);
+  for(int j=0;j<8;j++)add_row(name,"patch",1+t*8+j);
+ }
+ assert(nrows==512);
+ for(int t=0;t<KN_FXP_TYPES;t++){
+  char name[12];snprintf(name,sizeof name,"group%d",t);
+  assert(kn_pk_find_type(0,name,strlen(name),&first)==8&&first==8*t);
+  for(int j=0;j<8;j++)assert(!strcmp(kn_pk_type(0,first+j),name));
+ }
+ assert(!kn_pk_type(1,0)&&!kn_pk_type(0,512));
+ assert(!kn_pk_find_type(0,"missing",7,&first)&&first==512);
+ ck=want=-1;nrows=ntypes=0;
+ puts("PASS 64 type boundaries and 512 preset lookups");
+}
 int main(void){
+ test_groups();
  assert(!sqlite3_open(":memory:",&db));kn_fac_host_off=1;
  for(int i=0;i<4;i++)assert(!kn_pk_load(i));
  run(8,0,8,0);run(9,0,24,1);run(21,7,0,2);side=1;run(21,1,0,3);side=0;

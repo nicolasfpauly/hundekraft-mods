@@ -94,17 +94,18 @@ static void te_collect(void){
 /* ---- detected peaks (from the peak table): onsets as the sample editor's tr, at 256-sample resolution ---- */
 static void onsets(void)
 {
+    te.on_base = te.a0;
     te.non = 0;
     int32_t last = -100;
     for (int i = 2; i < te.npk && te.non < TE_MAXON; i++) {
         int32_t p=te.pk[i]>-te.pk_lo[i]?te.pk[i]:-te.pk_lo[i];int32_t b=te.pk[i-1]>-te.pk_lo[i-1]?te.pk[i-1]:-te.pk_lo[i-1];int32_t c=te.pk[i-2]>-te.pk_lo[i-2]?te.pk[i-2]:-te.pk_lo[i-2];if(c>b)b=c;
-        if (p >= 1036 && p >= 4 * b && i - last >= 8) { te.on[te.non++] = te.a0 + i * TE_PK; last = i; }
+        if (p >= 1036 && p >= 4 * b && i - last >= 8) { te.on[te.non++] = (uint16_t)i; last = i; }
     }
 }
 int te_next_peak(int32_t from, int dir)
 {
-    if (dir > 0) { for (int i = 0; i < te.non; i++) if (te.on[i] > from) return te.on[i]; }
-    else for (int i = te.non - 1; i >= 0; i--) if (te.on[i] < from) return te.on[i];
+    if (dir > 0) { for (int i = 0; i < te.non; i++) if (te_onset(i) > from) return te_onset(i); }
+    else for (int i = te.non - 1; i >= 0; i--) if (te_onset(i) < from) return te_onset(i);
     return -1;
 }
 

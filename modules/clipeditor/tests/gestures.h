@@ -87,10 +87,10 @@ static void gesture_tests(void){
  lt.rate=131072;te.s0=0;te.head=0;
  assert(ce_jump(1)==10824);
  lt.rate=65536;lt.grid=0;te.s0=2304;te.s1=19744;te.head=10000;
- te.non=1;int old=te.on[0];te.on[0]=15000;
+ te.non=1;int old=te.on[0],origin=te.on_base;te.on_base=15000%TE_PK;te.on[0]=15000/TE_PK;
  k(0x25,1,1);k(0x25,0,1);assert(te.head==15000);
  lt_trim(1,-4300,0);assert(te.s1==15444);lt_trim(1,-400,0);assert(te.s1==15000);
- te.on[0]=old;te.non=n;
+ te.on[0]=old;te.on_base=origin;te.non=n;
  k(0x3d,1,1);k(0x3d,0,1);assert(!te.s0&&te.s1==20000&&!lt.fi&&!lt.fo&&!te.gain_db2);
  edit_back();run();
  lift_head=150;head=30200;tape_start();assert(!edit_phase);

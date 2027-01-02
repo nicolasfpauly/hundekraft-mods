@@ -94,7 +94,7 @@ static int wave_cached(int key,int lo,int hi){
 }
 // A strip of sixteen physical columns is sufficient for a rounded 3px step.
 // Max coverage at joins avoids bright beads where straight lines meet arcs.
-static uint8_t snake_ink[16][128];
+static uint8_t snake_ink[16][64];
 static void snake_dot(int x,int y){
  for(int u=(x-21)>>4;u<=(x+21)>>4;u++){
   int dx=u*16-x;
@@ -104,7 +104,10 @@ static void snake_dot(int x,int y){
    // Linear radial coverage keeps half-pixel stems as thin as centred ones.
    int ax=lt_distance(dx),ay=lt_distance(dy);
    int a=19-((ax>ay?ax:ay)+(((ax<ay?ax:ay)*3+4)>>3));
-   if(a>snake_ink[u&15][i])snake_ink[u&15][i]=a>15?15:a;
+   // Two four-bit coverage values per byte. Preserve the maximum at joins.
+   uint8_t *v=&snake_ink[u&15][i>>1];
+   int shift=(i&1)*4;
+   if(a>((*v>>shift)&15))*v=(*v&~(15<<shift))|((a>15?15:a)<<shift);
   }
  }
 }
@@ -117,8 +120,10 @@ static void snake_line(int x,int y,int u,int v){
 }
 static void snake_flush(int x,int a,int b){
  uint8_t *col=snake_ink[x&15];
- for(int i=0;i<128;i++)if(col[i]){
-  ink_at(x,i+32,x>=a&&x<=b?c_blue:ghost,col[i]);col[i]=0;
+ for(int i=0;i<64;i++)if(col[i]){
+  unsigned v=col[i];col[i]=0;
+  if(v&15)ink_at(x,2*i+32,x>=a&&x<=b?c_blue:ghost,v&15);
+  if(v>>4)ink_at(x,2*i+33,x>=a&&x<=b?c_blue:ghost,v>>4);
  }
 }
 // Round the two corners of a single step. At 3 px spacing the
@@ -176,10 +181,13 @@ static void lt_transport(void){
  for(int i=0;i<3;i++){
   if((i==1&&!lt.loop)||(i==2&&!lt.metro))continue;
   const uint8_t *p=set[i==2?2+((lt.clock/lt.beat)&1):i];
+  // Vertical run: 5-bit count, 5-bit column delta and 6-bit row.
+  // Delta 31 precedes an absolute little-endian column.
+  int x=0;
   while(*p){
-   int count=p[0],pos=p[1]+(p[2]<<8);
-   p+=3;
-   int x=pos>>6,y=pos&63;
+   int count=p[0]&31,dx=(p[0]>>5)|((p[1]>>6)<<3),y=p[1]&63;
+   p+=2;
+   if(dx==31){x=p[0]+(p[1]<<8);p+=2;}else x+=dx;
    if(x<cl_rows&&y+count<=cl_cols){
     uint16_t *dst=cl_fb+(cl_rows-1-x)*256+y;
     for(int k=0;k<count;k++)dst[k]=palette[p[k]];
@@ -491,8 +499,8 @@ static void lt_draw(void*r){
  
 
  if(shift_held)for(int i=0;i<te.non;i++){
-  if(te.on[i]<mid-span||te.on[i]>mid+span)continue;
-  cl_rect(r,lt_x(te.on[i],mid,span),127,2,2,c_grey);
+  if(te_onset(i)<mid-span||te_onset(i)>mid+span)continue;
+  cl_rect(r,lt_x(te_onset(i),mid,span),127,2,2,c_grey);
  }
  // Thin subdivisions only when they fall on the same pixels.
  int base=lt_origin(),bar=1<<lt.grid,stride=1;
